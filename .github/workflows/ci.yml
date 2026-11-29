@@ -42,3 +42,7 @@ jobs:
       - name: Skema pengaturan bawaan (style, config)
         working-directory: engine
         run: node scripts/selftest.mjs --only=skema
+
+      - name: Uji unit (node --test)
+        working-directory: engine
+        run: node --test test/
