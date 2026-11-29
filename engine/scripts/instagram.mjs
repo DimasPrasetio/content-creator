@@ -21,115 +21,56 @@
 // workspace; tidak pernah dicetak). Riwayat unggah: Projects/<nama>/instagram.json. Pengaturan per brand (opsional) di
 // Brands/<slug>/profile.json → "instagram": {"akun": "@handle", "feed": true} ("akun" = pengaman: unggah dibatalkan
 // bila sesi login sebagai akun lain).
-import { createHash, randomUUID } from "node:crypto";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { cli, DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run, userConfigDir } from "./lib.mjs";
-import { resolveJadwal } from "./jadwal.mjs";
-import { tiktokCaption } from "./tiktok.mjs";
+import { localTime, offsetOf, resolveJadwal } from "./core/jadwal.mjs";
+import * as U from "./core/upload.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName } from "./lib.mjs";
 
 const { args, pos, opt, flag } = cli();
-const BASE = userConfigDir("instagram", "CC_INSTAGRAM_DIR");
+const PF = U.platform({
+  name: "instagram",
+  envVar: "CC_INSTAGRAM_DIR",
+  helperFile: "instagram_upload.py",
+  libImport: "instagrapi",
+  libName: "instagrapi",
+  skip: (l) => /cookie|sessionid|authorization|bearer|token/i.test(l) || !l.trim() || /^Analyzing CLIP/.test(l),
+});
+const BASE = PF.BASE;
 const QUEUE = path.join(BASE, "antrean.json");
-const PY = path.join(ENGINE, ".venv", "bin", "python");
-const HELPER = path.join(ENGINE, "scripts", "instagram_upload.py");
 const IGCFG = config().instagram ?? {};
-const TZ_OFFSET_MIN = IGCFG.utcOffsetMin ?? config().tiktok?.utcOffsetMin ?? 420; // WIB = UTC+7
 const MAX_TAGS = IGCFG.maxTags ?? 5; // Instagram membatasi 5 tagar per postingan (sejak akhir 2025)
 const LATE_MAX_MIN = IGCFG.terlambatMaksMenit ?? 120;
 const LABEL = "com.content-creator.instagram";
 const PLIST = path.join(os.homedir(), "Library", "LaunchAgents", `${LABEL}.plist`);
-const accDir = (slug) => path.join(BASE, slug);
-const account = (slug) => readJson(path.join(accDir(slug), "akun.json"), null);
-const slugOk = (s) => /^[a-z0-9][a-z0-9-]*$/.test(s ?? "");
-const home = (f) => f.replace(/^~/, os.homedir());
-
-const libReady = () => existsSync(PY) && spawnSync(PY, ["-c", "import instagrapi"], { stdio: "ignore" }).status === 0;
-const needLib = () => {
-  if (!libReady()) throw new Error("instagrapi belum terpasang: jalankan ulang /content-creator:setup (atau bash bin/setup.sh)");
-};
-// pembantu Python; keluaran dialirkan (baris berisi cookie/sesi/token disaring), hasil = baris "HASIL {json}"
-const helper = (a, { silent = false } = {}) =>
-  new Promise((resolve) => {
-    const ch = spawn(PY, [HELPER, ...a], { cwd: ENGINE, stdio: ["ignore", "pipe", "pipe"] });
-    let res = null;
-    const tail = [];
-    const pipe = (stream, isErr) => {
-      let buf = "";
-      stream.setEncoding("utf8");
-      stream.on("data", (d) => {
-        buf += d;
-        const lines = buf.split("\n");
-        buf = lines.pop();
-        for (const l of lines) {
-          if (l.startsWith("HASIL ")) { try { res = JSON.parse(l.slice(6)); } catch {} continue; }
-          if (/cookie|sessionid|authorization|bearer|token/i.test(l) || !l.trim() || /^Analyzing CLIP/.test(l)) continue;
-          const clean = l.replace(/\x1b\[[0-9;]*m/g, "");
-          if (isErr) tail.push(clean), tail.length > 20 && tail.shift();
-          if (!silent) console.log(isErr ? `  · ${clean}` : clean);
-        }
-      });
-    };
-    pipe(ch.stdout, false);
-    pipe(ch.stderr, true);
-    ch.on("close", (status) => resolve({ status, res, err: tail.join("\n") }));
-  });
-
-const statusOf = (slug) => {
-  const a = account(slug);
-  if (!a) return { brand: slug, status: "belum login" };
-  const exp = a.sesiBerakhir ? Date.parse(a.sesiBerakhir) : null;
-  const left = exp ? Math.floor((exp - Date.now()) / 864e5) : null;
-  return {
-    brand: slug,
-    akun: a.akun ?? null,
-    status: a.ditolak ? "perlu login ulang" : exp && exp < Date.now() ? "kedaluwarsa" : left !== null && left < 7 ? "segera kedaluwarsa" : "login",
-    loginAt: a.loginAt,
-    sesiBerakhir: a.sesiBerakhir ?? null,
-    sisaHari: left,
-  };
-};
-const markRejected = (slug, why) => {
-  const f = path.join(accDir(slug), "akun.json");
-  const a = readJson(f, null);
-  if (a) writeFileSync(f, JSON.stringify({ ...a, ditolak: { at: new Date().toISOString(), alasan: why } }, null, 2) + "\n");
-};
+const statusOf = (slug) => U.sessionStatus(slug, PF.account(slug));
 
 /** Status semua brand (dipakai juga oleh npm run akun). */
-export const instagramStatus = () => {
-  const brands = existsSync(DIRS.brands) ? readdirSync(DIRS.brands).filter((d) => !d.startsWith("_") && existsSync(path.join(DIRS.brands, d, "profile.json"))) : [];
-  const logged = existsSync(BASE) ? readdirSync(BASE).filter((d) => existsSync(path.join(BASE, d, "akun.json"))) : [];
-  return { lib: libReady(), base: BASE, penjadwal: existsSync(PLIST), brands: [...new Set([...brands, ...logged])].sort().map(statusOf) };
-};
+export const instagramStatus = () => ({ lib: PF.libReady(), base: BASE, penjadwal: existsSync(PLIST), brands: PF.brands().map(statusOf) });
 
 /** Jadwal "YYYY-MM-DD HH:MM" (jam lokal, bawaan WIB) -> Date UTC. Antrean lokal: 5 menit - 30 hari ke depan. */
-export const parseIgSchedule = (s, now = Date.now(), offsetMin = TZ_OFFSET_MIN) => {
-  const m = String(s ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})[:.](\d{2})$/);
-  if (!m) throw new Error(`Format jadwal "${s}" tidak dikenali: pakai --jadwal="YYYY-MM-DD HH:MM" (jam WIB)`);
-  const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - offsetMin * 60e3;
-  if (t < now + 5 * 60e3) throw new Error(`Jadwal ${s} terlalu dekat: minimal 5 menit dari sekarang (atau pakai --sekarang)`);
-  if (t > now + 30 * 864e5) throw new Error(`Jadwal ${s} terlalu jauh: antrean maksimal 30 hari ke depan`);
-  const local = new Date(t + offsetMin * 60e3).toISOString().slice(0, 16).replace("T", " ");
-  return { utc: new Date(t).toISOString(), local };
-};
+export const parseIgSchedule = (s, now = Date.now(), offsetMin = offsetOf("instagram")) =>
+  U.parseLocalSchedule(s, {
+    now,
+    offsetMin,
+    minMin: 5,
+    maxDays: 30,
+    close: "minimal 5 menit dari sekarang (atau pakai --sekarang)",
+    far: "antrean maksimal 30 hari ke depan",
+  });
 
 /** Caption Instagram dari caption.txt: aturan rapi yang sama dengan TikTok, paling banyak MAX_TAGS tagar. */
-export const instagramCaption = (txt, maxTags = MAX_TAGS) => tiktokCaption(txt, maxTags);
+export const instagramCaption = (txt, maxTags = MAX_TAGS) => U.cleanCaption(txt, maxTags);
 
-const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
-const usesAI = (dir) => {
-  const man = readJson(path.join(dir, "assets", "gen", "manifest.json"), null);
-  return Object.values(man?.items ?? {}).some((m) => ["image", "video"].includes(m?.kind));
-};
 const readQueue = () => readJson(QUEUE, { antrean: [] });
 const writeQueue = (q) => {
   mkdirSync(BASE, { recursive: true, mode: 0o700 });
   writeFileSync(QUEUE, JSON.stringify(q, null, 2) + "\n");
 };
-const fmtLocal = (iso) => new Date(Date.parse(iso) + TZ_OFFSET_MIN * 60e3).toISOString().slice(0, 16).replace("T", " ");
+const fmtLocal = (iso) => localTime(Date.parse(iso), offsetOf("instagram"));
 
 const WHY = (slug, res) => ({
   login: `sesi Instagram brand ${slug} tidak berlaku lagi: login ulang di Chrome, ekspor cookies.txt, lalu npm run instagram -- login ${slug} --cookies=<file>`,
@@ -150,40 +91,25 @@ const prepare = (cmd, { quietLog = false } = {}) => {
   const problems = [];
   const notes = [];
   const now = flag("sekarang");
-  const jadwal = opt("jadwal");
-  if (!now && !jadwal) problems.push("pilih waktu tayang: --sekarang atau --jadwal=\"YYYY-MM-DD HH:MM\" (WIB)");
-  if (now && jadwal) problems.push("pilih salah satu: --sekarang atau --jadwal");
-  let sched = null;
-  if (jadwal)
-    try {
-      const j = resolveJadwal(jadwal, slug, "instagram"); // "berikutnya" = slot kosong berikutnya dari jadwal brand
-      if (j.note) notes.push(j.note);
-      sched = parseIgSchedule(j.value);
-    } catch (e) {
-      problems.push(e.message);
-    }
+  const sched = U.pickTime({ now, jadwal: opt("jadwal"), resolve: (j) => resolveJadwal(j, slug, "instagram"), parse: (v) => parseIgSchedule(v), problems, notes });
 
   const video = path.join(p.resultDir, opt("file") ?? `${name}.mp4`);
-  if (!existsSync(p.resultDir)) problems.push(`folder hasil belum ada: ${path.relative(ROOT, p.resultDir)} (render + npm run posting dulu)`);
-  if (!existsSync(video)) problems.push(`video tidak ada: ${path.relative(ROOT, video)}`);
-  if (!existsSync(p.caption)) problems.push(`caption.txt belum ada (npm run posting -- ${name})`);
-  const raw = existsSync(p.caption) ? readFileSync(p.caption, "utf8") : "";
+  const raw = U.checkFiles(p, name, video, problems);
   const caption = raw ? instagramCaption(raw) : "";
   if (raw && !caption) problems.push("caption.txt kosong");
   if (caption.length > 2200) problems.push(`caption ${caption.length} karakter, batas Instagram 2200`);
-  const dropped = (raw.match(/#[\p{L}\p{N}_]+/gu) ?? []).length - (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
+  const dropped = U.tagsOf(raw).length - U.tagsOf(caption).length;
   if (dropped > 0) notes.push(`${dropped} tagar dibuang (batas Instagram ${MAX_TAGS} tagar; caption.txt tetap utuh)`);
   const cover = existsSync(p.thumbnail) ? p.thumbnail : null;
   if (!cover) problems.push(`thumbnail.jpg tidak ada: Reels wajib bersampul khusus (npm run posting -- ${name})`);
   else {
-    const [tw, th] = run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "default=nw=1:nk=1", cover]).trim().split("\n").map(Number);
+    const [tw, th] = U.probeImage(cover);
     if (!(tw > 0 && th > 0)) problems.push("thumbnail.jpg tidak terbaca sebagai gambar");
     else if (Math.abs(tw / th - 9 / 16) > 0.02) notes.push(`sampul ${tw}x${th} (bukan 9:16): grid profil memotongnya`);
   }
-  let info = null;
-  if (existsSync(video)) {
-    const [w, h, d] = run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "default=nw=1:nk=1", video]).trim().split("\n").map(Number);
-    info = { w, h, dur: d, mb: statSync(video).size / 1048576 };
+  const info = U.probeVideo(video);
+  if (info) {
+    const { w, h, dur: d } = info;
     if (!(d > 0)) problems.push("durasi video tidak terbaca");
     else if (d < 3) problems.push(`video ${d.toFixed(1)} dtk; Reels minimal 3 detik`);
     else if (d > 15 * 60) problems.push(`video ${Math.round(d / 60)} menit; Reels maksimal 15 menit`);
@@ -191,8 +117,7 @@ const prepare = (cmd, { quietLog = false } = {}) => {
     if (w && h && Math.abs(w / h - 9 / 16) > 0.02) notes.push(`video ${w}x${h} (bukan 9:16): tetap diunggah, tampil dengan bilah di Reels`);
   }
   const labelOpt = opt("label-ai");
-  const autoAI = usesAI(p.dir);
-  if (autoAI && !(labelOpt && /^(tidak|no|false|0)$/i.test(labelOpt)))
+  if (U.usesAI(p.dir) && !(labelOpt && U.NO.test(labelOpt)))
     problems.push("proyek memakai gambar/video AI: label \"AI info\" Instagram tidak bisa dipasang otomatis. Unggah manual dan nyalakan labelnya, atau --label-ai=tidak bila kliping AI-nya jelas tidak tampak nyata");
 
   const st = statusOf(slug);
@@ -202,38 +127,27 @@ const prepare = (cmd, { quietLog = false } = {}) => {
   if (icfg.akun && st.akun && icfg.akun.toLowerCase() !== st.akun.toLowerCase())
     problems.push(`profil brand ${slug} mengharapkan akun ${icfg.akun}, tetapi login tersimpan = ${st.akun}`);
 
-  const recPath = path.join(p.dir, "instagram.json");
-  const rec = readJson(recPath, { unggahan: [] });
-  const vsha = existsSync(video) ? sha(video) : null;
-  const done = rec.unggahan.find((u) => u.ok && !u.latihan && u.sha256 === vsha);
-  if (done && !flag("ulang") && !flag("latihan"))
-    problems.push(`video ini sudah diunggah ${done.at.slice(0, 16).replace("T", " ")} UTC ke ${done.akun ?? slug}${done.url ? ` (${done.url})` : ""} (pakai --ulang bila memang ingin unggah lagi)`);
+  const { recPath, rec, vsha } = U.uploadRecord({ p, file: "instagram.json", video, slug, flag, problems });
   const queued = readQueue().antrean.find((q) => q.nama === name && q.status === "menunggu");
   if (queued && !flag("dari-antrean") && !flag("latihan") && !flag("ulang"))
     problems.push(`video ini sudah ada di antrean (${queued.jadwalLokal} WIB, id ${queued.id}); batalkan dulu: npm run instagram -- antrean --batal=${queued.id}`);
-  if (!flag("cek") && !libReady()) problems.push("instagrapi belum terpasang: jalankan ulang /content-creator:setup");
+  if (!flag("cek") && !PF.libReady()) problems.push(PF.libMissing);
   const feed = flag("tanpa-feed") ? false : icfg.feed !== false;
 
   log(`Instagram Reels · ${name}`);
   log(`  akun      : brand ${slug}${st.akun ? ` (${st.akun})` : ""} · ${st.status}`);
-  log(`  video     : ${path.relative(ROOT, video)}${info ? ` · ${info.w}x${info.h} · ${info.dur.toFixed(1)} dtk · ${info.mb.toFixed(1)} MB` : ""}`);
+  log(U.videoLine(video, info));
   log(`  sampul    : ${cover ? "thumbnail.jpg" : "-"}`);
   log(`  tayang    : ${sched ? `antrean lokal ${sched.local} WIB (penjadwal ${existsSync(PLIST) ? "terpasang" : "BELUM terpasang"})` : now ? "sekarang" : "?"} · ${feed ? "tampil di grid profil" : "hanya tab Reels"}`);
   log(`  caption   : ${caption.split("\n")[0].slice(0, 90)}${caption.length > 90 ? " …" : ""} (${caption.length} karakter)`);
-  for (const n of notes) log(`  catatan   : ${n}`);
-  if (problems.length) {
-    for (const x of problems) log(`  MASALAH   : ${x}`);
-    const e = new Error(`${problems.length} hal perlu dibereskan sebelum unggah Instagram${quietLog ? `: ${problems.join("; ")}` : ""}`);
-    e.problems = problems;
-    throw e;
-  }
+  U.finishCheck({ notes, problems, label: "Instagram", log, detail: quietLog });
   return { name, p, slug, icfg, sched, video, caption, cover, feed, recPath, rec, vsha, st };
 };
 
 const upload = async (c, { fromQueue = null } = {}) => {
-  needLib();
+  PF.needLib();
   const job = {
-    dir: accDir(c.slug),
+    dir: PF.accDir(c.slug),
     video: c.video,
     caption: c.caption,
     cover: c.cover,
@@ -241,12 +155,7 @@ const upload = async (c, { fromQueue = null } = {}) => {
     latihan: flag("latihan"),
     akunDiharapkan: c.icfg.akun ?? null,
   };
-  mkdirSync(c.p.work, { recursive: true });
-  const jobFile = path.join(c.p.work, "instagram-job.json");
-  writeFileSync(jobFile, JSON.stringify(job, null, 2));
-  const t0 = Date.now();
-  const { status, res, err } = await helper(["upload", jobFile]);
-  rmSync(jobFile, { force: true });
+  const { status, res, err, detik } = await U.runJob(PF, c.p, "instagram-job.json", job);
   const entry = {
     at: new Date().toISOString(),
     ok: !!res?.ok,
@@ -258,18 +167,16 @@ const upload = async (c, { fromQueue = null } = {}) => {
     tayang: fromQueue ? { antrean: fromQueue.id, jadwalWIB: fromQueue.jadwalLokal } : "sekarang",
     feed: c.feed,
     ...(res?.url ? { url: res.url, mediaId: res.mediaId } : {}),
-    detik: Math.round((Date.now() - t0) / 1000),
-    ...(res?.ok ? {} : { alasan: res?.alasan ?? "unggah", pesan: res?.pesan ?? err.split("\n").at(-1) ?? null }),
+    detik,
+    ...U.failFields(res, err),
   };
-  const rec = readJson(c.recPath, { unggahan: [] }); // baca ulang: antrean bisa menulis di sela waktu
-  rec.unggahan.push(entry);
-  writeFileSync(c.recPath, JSON.stringify(rec, null, 2) + "\n");
+  U.appendRecord(c.recPath, entry); // baca ulang: antrean bisa menulis di sela waktu
   if (status === 0 && res?.ok) {
     if (job.latihan) console.log(`\nLatihan selesai: sesi ${entry.akun} berlaku dan berkas lolos cek, TIDAK diunggah.`);
     else console.log(`\nTerunggah di Instagram ${entry.akun}${entry.url ? `: ${entry.url}` : ""}. Tercatat di ${path.relative(ROOT, c.recPath)}.`);
     return entry;
   }
-  if (["login", "tantangan"].includes(entry.alasan)) markRejected(c.slug, entry.alasan);
+  if (["login", "tantangan"].includes(entry.alasan)) PF.markRejected(c.slug, entry.alasan);
   const e = new Error(`Unggah Instagram gagal: ${WHY(c.slug, res)}`);
   e.entry = entry;
   throw e;
@@ -377,9 +284,9 @@ const main = async () => {
     const st = instagramStatus();
     if (flag("periksa"))
       for (const b of st.brands.filter((x) => x.status !== "belum login")) {
-        const { res } = await helper(["cek", "--dir", accDir(b.brand)], { silent: true });
+        const { res } = await PF.helper(["cek", "--dir", PF.accDir(b.brand)], { silent: true });
         b.server = res?.ok ? `sesi berlaku (${res.akun})` : `DITOLAK: ${res?.alasan ?? "?"}`;
-        if (!res?.ok && ["login", "tantangan"].includes(res?.alasan)) markRejected(b.brand, res.alasan), (b.status = "perlu login ulang");
+        if (!res?.ok && ["login", "tantangan"].includes(res?.alasan)) PF.markRejected(b.brand, res.alasan), (b.status = "perlu login ulang");
       }
     if (flag("json")) return console.log(JSON.stringify(st, null, 2));
     console.log(`Instagram (instagrapi ${st.lib ? "terpasang" : "BELUM terpasang: jalankan ulang /content-creator:setup"}; login di ${st.base}; penjadwal ${st.penjadwal ? "terpasang" : "belum"})\n`);
@@ -391,19 +298,19 @@ const main = async () => {
   }
   if (cmd === "login" || cmd === "logout") {
     const slug = pos[1];
-    if (!slugOk(slug)) throw new Error(`Sebutkan brand: npm run instagram -- ${cmd} <brand> (slug huruf kecil, mis. tokosaya)`);
+    if (!U.slugOk(slug)) throw new Error(`Sebutkan brand: npm run instagram -- ${cmd} <brand> (slug huruf kecil, mis. tokosaya)`);
     if (cmd === "logout") {
-      rmSync(accDir(slug), { recursive: true, force: true });
+      rmSync(PF.accDir(slug), { recursive: true, force: true });
       return console.log(`Login Instagram brand ${slug} dihapus dari komputer ini.`);
     }
-    needLib();
+    PF.needLib();
     const ck = opt("cookies");
     if (!ck) throw new Error("Login Instagram lewat cookies: --cookies=<file cookies.txt> (ekspor dari Chrome yang sedang login instagram.com, mis. ekstensi \"Get cookies.txt LOCALLY\")");
-    if (!existsSync(home(ck))) throw new Error(`File cookies tidak ditemukan: ${ck}`);
+    if (!existsSync(U.home(ck))) throw new Error(`File cookies tidak ditemukan: ${ck}`);
     if (!existsSync(path.join(DIRS.brands, slug, "profile.json"))) console.log(`Catatan: Brands/${slug}/profile.json belum ada; login tetap disimpan untuk slug "${slug}".`);
-    mkdirSync(accDir(slug), { recursive: true, mode: 0o700 });
+    mkdirSync(PF.accDir(slug), { recursive: true, mode: 0o700 });
     console.log(`Mengimpor sesi Instagram untuk brand ${slug} (isinya tidak ditampilkan) ...`);
-    const { status, res } = await helper(["login", "--dir", accDir(slug), "--cookies", home(ck)]);
+    const { status, res } = await PF.helper(["login", "--dir", PF.accDir(slug), "--cookies", U.home(ck)]);
     if (status !== 0 || !res?.ok) throw new Error(`Login Instagram ${slug} belum berhasil: ${WHY(slug, res)}`);
     const want = brandProfile(slug)?.instagram?.akun;
     console.log(`\nLogin Instagram brand ${slug} tersimpan (${res.akun})${res.sesiBerakhir ? `, sesi berlaku sampai ${res.sesiBerakhir.slice(0, 10)}` : ""}.`);
@@ -438,11 +345,6 @@ const main = async () => {
   await upload(c);
 };
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-if (isMain)
-  main().catch((e) => {
-    console.error(`\n${e.message}`);
-    process.exit(1);
-  });
+U.mainIf(import.meta.url, main);
 
 export { fmtLocal };

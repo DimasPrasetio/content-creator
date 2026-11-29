@@ -4,9 +4,9 @@
 //
 // Spesifikasi: { type: "string"|"number"|"boolean"|"array"|"object"|"map"|"null" atau daftar tipe, required, enum,
 //                keys: {kunci: spec} (object), of: spec (isi array / nilai map) }
-import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DIRS, ROOT, config, readJson } from "./paths.mjs";
+import { brandSlugs } from "./brand.mjs";
 import { listStyles } from "./style.mjs";
 
 const S = "string", N = "number", B = "boolean";
@@ -113,8 +113,7 @@ export const checkSettings = () => {
   const out = [];
   const add = (berkas, masalah) => masalah.length && out.push({ berkas, masalah });
   add("config.json + config.local.json", validate(config(), CONFIG));
-  const brands = existsSync(DIRS.brands) ? readdirSync(DIRS.brands).filter((d) => !d.startsWith("_") && existsSync(path.join(DIRS.brands, d, "profile.json"))) : [];
-  for (const slug of brands) {
+  for (const slug of brandSlugs()) {
     const f = path.join(DIRS.brands, slug, "profile.json");
     const prof = readJson(f, null);
     const m = prof ? validate(prof, PROFILE) : ["profile.json bukan JSON yang sah"];
