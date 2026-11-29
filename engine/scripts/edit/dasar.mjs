@@ -17,3 +17,14 @@ export const editStyle = (name) => {
   if (st.kind !== "edit") throw new Error(`Style "${st.slug}" adalah style animasi (jalur ${st.jalur ?? "html"}), bukan style edit footage. Style edit: ${listStyles().filter((x) => x.kind === "edit").map((x) => x.slug).join(", ")}`);
   return st;
 };
+export const fr = (t) => Math.round(t * FPS);
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export const median = (xs, g, d) => (xs.length ? xs.map(g).sort((a, b) => a - b)[xs.length >> 1] : d);
+
+/** Penghitung error/peringatan bersama semua tahap edit. */
+export const buatLog = () => {
+  const L = { errors: 0, warns: 0 };
+  L.err = (m) => (L.errors++, console.log(`  ERROR  ${m}`));
+  L.warn = (m) => (L.warns++, console.log(`  !      ${m}`));
+  return L;
+};

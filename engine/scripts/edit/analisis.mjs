@@ -225,7 +225,7 @@ export const analyze = async (c) => {
   if ((plan.broll ?? []).length) {
     lines.push("## B-roll", "", "Pakai sebagai objek `clip` di kalimat: `{\"type\": \"clip\", \"file\": \"<file>\", \"from\": <detik>, \"at\": \"kata\", \"fit\": \"full\"}` (sisipan B-roll menutup A-roll, suara tetap).", "");
     plan.broll.forEach((b, k) => {
-      const f = path.join(paths.dir, b.file), m = readJson(path.join(edir, `broll${k + 1}.moments.json`));
+      const m = readJson(path.join(edir, `broll${k + 1}.moments.json`));
       lines.push(`- \`${b.file}\` · ${m.dur.toFixed(1)} dtk · momen terbaik: ${topWindows(m, m.dur).map((w) => `from ${w.a.toFixed(1)} (${w.score})`).join(", ") || "-"}`);
     });
     lines.push("");
