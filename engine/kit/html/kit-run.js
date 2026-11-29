@@ -2,6 +2,9 @@
 // ---------- subtitle kata per kata ----------
 const KEY_ = typeof KEY === "undefined" ? {} : KEY;
 const SUB = { said: col(THEME_.subtitle?.said || "text"), unsaid: col(THEME_.subtitle?.unsaid || "dim"), key: col(THEME_.subtitle?.key || "accent") };
+// mode "aktif": hanya kata yang sedang diucapkan berwarna key + sedikit membesar (subtitle.scale, bawaan 1.12)
+SUB.aktif = THEME_.subtitle?.mode === "aktif";
+SUB.scale = THEME_.subtitle?.scale ?? 1.12;
 const subbox = document.getElementById("subbox");
 const chunks = [];
 SC.forEach((sc, si) => {
@@ -166,6 +169,7 @@ window.seek = function (t) {
     g.style.opacity = String(o);
   });
   for (const it of items) apply(it, t);
+  for (const f of TICKS) f(t, sceneOp);
   // kit kamera: lapisan dunia tiap scene ikut crossfade (dengan blur saat masuk/keluar)
   if (typeof SHOTS !== "undefined") for (const sh of SHOTS) sh.seek(t, sceneOp(sh.si));
   // progress bar
@@ -196,7 +200,17 @@ window.seek = function (t) {
     // karaoke: kata menyala tepat saat diucapkan (sudah = said, kata kunci = key, belum = unsaid)
     c.words.forEach((w, j) => {
       const said = t >= w.s - 0.03;
-      c.spans[j].style.color = said ? (w.key ? SUB.key : SUB.said) : SUB.unsaid;
+      if (!SUB.aktif) { c.spans[j].style.color = said ? (w.key ? SUB.key : SUB.said) : SUB.unsaid; return; }
+      // kata aktif: sudah mulai diucapkan, kata berikutnya belum (kata terakhir: sampai akhir ucapannya)
+      const nx = c.words[j + 1];
+      const aktif = said && (nx ? t < nx.s - 0.03 : t < (w.e ?? w.s) + 0.25);
+      const sp = c.spans[j];
+      sp.style.display = "inline-block";
+      sp.style.margin = "0 0.1em";           // ruang supaya kata yang membesar tidak menabrak tetangganya
+      sp.style.transformOrigin = "50% 85%";
+      const k = aktif ? Math.min(1, (t - w.s + 0.03) / 0.08) : 0;
+      sp.style.transform = k > 0 ? `scale(${(1 + (SUB.scale - 1) * k).toFixed(3)})` : "none";
+      sp.style.color = aktif ? SUB.key : said ? SUB.said : SUB.unsaid;
     });
   }
   return true;

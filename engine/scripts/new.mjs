@@ -9,7 +9,7 @@
 //   - kit:   index.html, kit.css, kit-core.js, kit-camera.js, kit-run.js (+ cap brand theme.ui.stamp) disalin ke Projects/<nama>/html/ (proyek tetap utuh walau kit berubah)
 //   - jumlah scene dari script.md (atau --scenes=N); scenes.js & storyboard.json yang sudah ada tidak ditimpa (style/warna dicatat)
 //   - --refresh-kit: hanya salin ulang file kit + theme.js (mis. setelah tema brand/style diubah)
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cli, DIRS, ENGINE, NAME_RE, P, ROOT, brandOf, brandStyle, brandWarna, kitTheme, loadStyle, normFormat, parseScript, readJson, rejectPerVideo } from "./lib.mjs";
 
@@ -50,6 +50,25 @@ if (theme.watermark?.image) {
 }
 writeFileSync(path.join(p.html, "theme.js"), `// tema ${style ? `style ${style} · brand ${brand} · warna ${warna}` : brand} (dibuat npm run new dari ${sumber.join(" < ")})\nconst THEME = ${JSON.stringify(theme, null, 2)};\n`);
 for (const f of ["index.html", "kit.css", "kit-core.js", "kit-camera.js", "kit-run.js"]) copyFileSync(path.join(KIT, f), path.join(p.html, f));
+// kit milik style (Styles/<slug>/kit/*.js|*.css, mis. rig karakter style Cartoon): disalin ke html/, css dimuat di <head>,
+// js dimuat sesudah kit-camera.js dan sebelum scenes.js (urut nama file). Ikut disalin ulang oleh --refresh-kit.
+if (style) {
+  const extra = [];
+  for (const d of loadStyle(style).dirs) {
+    const k = path.join(d, "kit");
+    if (existsSync(k)) for (const f of readdirSync(k).sort()) if (/\.(js|css)$/.test(f) && !extra.includes(f)) { copyFileSync(path.join(k, f), path.join(p.html, f)); extra.push(f); }
+  }
+  if (extra.length) {
+    const ix = path.join(p.html, "index.html");
+    let html = readFileSync(ix, "utf8");
+    const css = extra.filter((f) => f.endsWith(".css")).map((f) => `<link rel="stylesheet" href="${f}">`).join("\n");
+    const js = extra.filter((f) => f.endsWith(".js")).map((f) => `<script src="${f}"></script>`).join("\n");
+    if (css) html = html.replace("</head>", `${css}\n</head>`);
+    if (js) html = html.replace('<script src="scenes.js"></script>', `${js}\n<script src="scenes.js"></script>`);
+    writeFileSync(ix, html);
+    console.log(`  OK    kit style ${style}: ${extra.join(", ")}`);
+  }
+}
 console.log(`  OK    kit + ${style ? `style ${style} (warna ${warna}) + brand ${brand}` : `tema ${brand}`} -> ${path.relative(ROOT, p.html)}/`);
 // format & bab (v0.8)
 const format = normFormat(opt("format") ?? sbOld?.format ?? "9:16");
