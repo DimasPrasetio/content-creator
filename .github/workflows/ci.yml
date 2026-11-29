@@ -46,3 +46,9 @@ jobs:
       - name: Uji unit (node --test)
         working-directory: engine
         run: node --test test/
+
+      - name: Uji unit Python (unittest, dependensi lengkap)
+        working-directory: engine
+        run: |
+          pip install --quiet numpy scipy soundfile pillow
+          node scripts/uji_python.mjs --lengkap

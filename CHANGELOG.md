@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.2
+Uji unit Python; perilaku video tidak berubah.
+- **`npm test` kini juga menjalankan uji unit Python** (`engine/test/py/`, `unittest` bawaan, tanpa dependensi
+  tambahan; `npm run test:py` untuk Python saja): 64 tes untuk fungsi keputusan murni, yaitu penggolongan galat &
+  pesan aman unggah Instagram/YouTube, cookie & tanggal/jam TikTok, waktu kata isyarat SFX, tempel audio + fade,
+  perata level antar-shot, kurva gain, potongan kalimat podcast, warna Lab, nada dasar suara, dan pemenggalan subtitle.
+  Python dipilih otomatis (`.venv` mesin → `.venv` workspace → `python3`); tes yang butuh numpy/scipy/PIL dilewati
+  bila tidak tersedia dan jumlahnya dilaporkan. Ikut CI lokal (`bin/ci-lokal.sh`); workflow GitHub memasang
+  dependensinya dan menolak tes yang dilewati (`--lengkap`).
+- Perbaikan yang ditemukan tes:
+  - `instagram_upload.write_private`: file sesi lama (mis. mode 0644) kini ikut dikunci ke 0600; sebelumnya mode hanya
+    berlaku saat file baru dibuat.
+  - `short()` Instagram & YouTube tidak lagi error pada galat dengan pesan kosong.
+  - `sinema_tools.hms`: 59,96 dtk kini `0:01:00.0`, bukan `0:00:60.0`.
+
 ## 0.13.1
 Lanjutan perapian 0.13.0; perilaku video tidak berubah (render sinema identik: durasi, loudness).
 - **`edit.mjs` dipecah tuntas** menjadi pengatur alur ±110 baris; tahap pindah ke `scripts/edit/` (validasi,

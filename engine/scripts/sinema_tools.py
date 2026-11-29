@@ -28,7 +28,7 @@ FONT = str(Path(__file__).resolve().parent.parent / "fonts" / "FiraSans-Bold.ttf
 
 
 def hms(t):
-    t = max(0, t)
+    t = round(max(0, t), 1)  # bulatkan dulu: 59.96 -> 1:00.0, bukan 0:60.0
     return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:04.1f}"
 
 

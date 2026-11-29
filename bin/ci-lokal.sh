@@ -48,4 +48,7 @@ langkah "Skema pengaturan bawaan (style, config)"
 langkah "Uji unit (node --test)"
 (cd engine && node --test test/ 2>&1 | tail -8)
 
+langkah "Uji unit Python (unittest)"
+(cd engine && node scripts/uji_python.mjs)
+
 printf '\n✓ CI lokal lulus (%s)\n' "$(git -C "$REPO" rev-parse --short HEAD)"
