@@ -54,7 +54,7 @@ export function layarTest({ npm, rows, step, keep, sampleAudio, sampleMd, only }
 
   const layar = (key, label, args) => {
     const n = N[key], q = P(n);
-    npm(`${label}: proyek baru`, "edit", [n, "--new", "--style=layar", ...args, "--force"]);
+    npm(`${label}: proyek baru`, "edit", [n, "--new", "--jenis=layar", ...args, "--force"]);
     npm(`${label}: analisis (aktivitas layar)`, "edit", [n, "--analyze"]);
     npm(`${label}: potong + zoom + render + QA`, "edit", [n]);
     return { q, ok: qaOk(), props: json(path.join(q.work, "edit", "props.json"), {}), plan: json(path.join(q.dir, "edit.json"), {}) };
@@ -104,7 +104,7 @@ export function layarTest({ npm, rows, step, keep, sampleAudio, sampleMd, only }
     const mute = path.join(raw, "layar-bisu.mp4");
     run("ffmpeg", ["-v", "error", "-y", "-filter_complex", screenVf(END), "-map", "[v]", ...enc, mute]);
     const n = N.ai, q = P(n);
-    npm("layar AI: proyek baru (--narasi=ai)", "edit", [n, "--new", "--style=layar", `--input=${mute}`, "--narasi=ai", "--force"]);
+    npm("layar AI: proyek baru (--narasi=ai)", "edit", [n, "--new", "--jenis=layar", `--input=${mute}`, "--narasi=ai", "--force"]);
     writeFileSync(q.script, readFileSync(sampleMd, "utf8"));
     mkdirSync(q.work, { recursive: true });
     run("ffmpeg", ["-v", "error", "-y", "-i", sampleAudio, "-c", "copy", path.join(q.work, "src.mp3")]);
@@ -139,7 +139,7 @@ export function layarTest({ npm, rows, step, keep, sampleAudio, sampleMd, only }
     run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "aevalsrc='0.8*sin(2*PI*55*t)*exp(-14*mod(t,0.5))+0.25*sin(2*PI*330*t)*exp(-9*mod(t+0.25,0.5))+0.08*sin(2*PI*220*t)':s=44100:d=18", "-ac", "2", music]);
   if (want("musik")) {
     const n = N.musik, q = P(n);
-    npm("montase: proyek baru (style kilas, 4 klip, musik 120 BPM)", "edit", [n, "--new", "--style=kilas", `--input=${clips.join(",")}`, `--music=${music}`, "--duration=12", "--force"]);
+    npm("montase: proyek baru (style kilas, 4 klip, musik 120 BPM)", "edit", [n, "--new", "--jenis=kilas", `--input=${clips.join(",")}`, `--music=${music}`, "--duration=12", "--force"]);
     npm("montase: analisis (momen terbaik per klip)", "edit", [n, "--analyze"]);
     npm("montase: board (draft)", "edit", [n, "--draft"]);
     const plan = json(path.join(q.dir, "edit.json"), {});
@@ -153,7 +153,7 @@ export function layarTest({ npm, rows, step, keep, sampleAudio, sampleMd, only }
   }
   if (want("vo")) {
     const n = N.vo, q = P(n);
-    npm("montase AI: proyek baru (--narasi=ai)", "edit", [n, "--new", "--style=kilas", `--input=${clips.join(",")}`, "--narasi=ai", "--force"]);
+    npm("montase AI: proyek baru (--narasi=ai)", "edit", [n, "--new", "--jenis=kilas", `--input=${clips.join(",")}`, "--narasi=ai", "--force"]);
     writeFileSync(q.script, readFileSync(sampleMd, "utf8"));
     mkdirSync(q.work, { recursive: true });
     run("ffmpeg", ["-v", "error", "-y", "-i", sampleAudio, "-c", "copy", path.join(q.work, "src.mp3")]);
@@ -172,7 +172,7 @@ export function layarTest({ npm, rows, step, keep, sampleAudio, sampleMd, only }
     const n = N.vlog, q = P(n), th = path.join(raw, "bicara.mp4");
     run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30", "-i", sampleAudio, "-shortest", ...enc, "-c:a", "aac", th]);
     writeFileSync(th.replace(/\.mp4$/, ".words.json"), readFileSync(sampleAudio.replace(/\.mp3$/, ".align.json")));
-    npm("vlog: proyek baru (ngobrol + B-roll + musik)", "edit", [n, "--new", "--style=ngobrol", `--input=${th}`, `--broll=${clips[1]}`, `--music=${music}`, "--force"]);
+    npm("vlog: proyek baru (ngobrol + B-roll + musik)", "edit", [n, "--new", "--jenis=ngobrol", `--input=${th}`, `--broll=${clips[1]}`, `--music=${music}`, "--force"]);
     npm("vlog: analisis (+ momen B-roll)", "edit", [n, "--analyze"]);
     const ej = path.join(q.dir, "edit.json"), plan = json(ej, {});
     const s2 = (plan.sentences ?? []).find((x) => /naskah/.test(x.text));

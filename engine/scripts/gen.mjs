@@ -25,12 +25,10 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { NAME_RE, P, config, readJson, resolveName, run } from "./lib.mjs";
+import { cli, NAME_RE, P, config, readJson, resolveName, run } from "./lib.mjs";
 import { HiggsError, account, creditsOf, hf, jobId, jobStatus, resultUrls, version } from "./higgsfield.mjs";
 
-const argv = process.argv.slice(2);
-const flag = (k) => argv.includes(`--${k}`);
-const opt = (k) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, flag, has } = cli();
 const cfg = config().higgsfield ?? {};
 const die = (m, code = 1) => {
   console.error(`\nGAGAL ${m}`);
@@ -59,7 +57,7 @@ try {
   die(e.message);
 }
 
-const name = resolveName(argv.find((a) => !a.startsWith("--")));
+const name = resolveName(pos[0]);
 if (!NAME_RE.test(name)) die(`nama video tidak valid: ${name}`);
 const paths = P(name);
 const specFile = path.join(paths.dir, "gen.json");

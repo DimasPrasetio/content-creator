@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { ensureBrowser } from "@remotion/renderer";
-import { DIRS, ENGINE, ROOT, config, mg4Skill, run, whisperReady } from "./lib.mjs";
+import { DIRS, ENGINE, ROOT, checkSettings, config, mg4Skill, run, whisperReady } from "./lib.mjs";
 
 const cfg = config();
 let bad = 0;
@@ -13,6 +13,11 @@ const fail = (m, fix) => {
 };
 
 for (const [label, dir] of Object.entries(DIRS)) existsSync(dir) ? ok(`folder ${label}`) : label === "work" ? ok("folder work (dibuat otomatis)") : fail(`folder ${label} tidak ada`);
+{
+  const bermasalah = checkSettings();
+  if (!bermasalah.length) ok("pengaturan (config, profil brand, style) sesuai skema");
+  for (const b of bermasalah) fail(`${b.berkas}: ${b.masalah.join("; ")}`, "perbaiki berkasnya (lihat docs/SKEMA.md)");
+}
 existsSync(path.join(ENGINE, "node_modules")) ? ok("dependensi Engine") : fail("node_modules belum ada", "cd Engine && npm install");
 
 for (const tool of ["ffmpeg", "ffprobe"]) {

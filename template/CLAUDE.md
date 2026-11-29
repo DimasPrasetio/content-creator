@@ -1,10 +1,11 @@
 # Panduan untuk Claude (workspace content-creator)
 
 Workspace ini membuat video (Reels/TikTok 9:16, feed 4:5/1:1, YouTube 16:9 pendek atau panjang) dengan plugin **content-creator**: video animasi dari naskah
-dan edit footage milik pengguna. **Style = rasa** (`Styles/`, dipakai brand mana pun), **brand = identitas + suara** (`Brands/`).
+dan edit footage milik pengguna. **Style = rasa** (`Styles/`), **brand = identitas + suara + satu style aktif** (`Brands/`; satu style boleh dipakai
+banyak brand, ganti dengan `npm run brand -- style <brand> <style>`, tidak ada style per video).
 Mulai video baru dengan `/content-creator <ide video>`; skill itu memuat alur lengkapnya (wawancara grill-me → contoh frame
 gaya + audisi suara → lalu otomatis tanpa pertanyaan: naskah → voice over ElevenLabs → visual → SFX → preview → render → QA → posting;
-satu-satunya pertanyaan setelah wawancara: simpan ke Google Drive? (+ unggah ke TikTok? bila brand sudah login TikTok); untuk klip pendek dari video panjang juga: klip mana yang dibuat).
+satu-satunya pertanyaan setelah wawancara: simpan ke Google Drive? (+ unggah ke TikTok / Instagram / YouTube? bila brand sudah login di platform itu); untuk klip pendek dari video panjang juga: klip mana yang dibuat).
 Jalur C: `npm run new` + `npm run produce` (kit `Engine/kit/html/`). Edit footage: `npm run edit` (talking-head; podcast 2-4 orang dengan
 style Siniar, `--speakers=N [--multicam]`; rekaman layar/tutorial dengan style Layar, `[--facecam=N] [--idle=cepat|buang|utuh] [--narasi=ai]`;
 vlog/montase dengan style Kilas, `[--music=file] [--narasi=ai]`; B-roll `--broll=`); klip pendek 9:16 dari video panjang: `npm run clips`.
@@ -35,15 +36,18 @@ vlog/montase dengan style Kilas, `[--music=file] [--narasi=ai]`; B-roll `--broll
 1. Suara dulu, visual mengikuti suara, lalu SFX, baru render. Jangan memperlambat suara; panjang video diatur lewat naskah.
 2. Satu voice untuk satu video; brand berulang memakai profil `Brands/<slug>/profile.json` (`profile:` di frontmatter).
 3. Visual lewat salah satu jalur: A Pop (`npm run render`), B motion-graphics-v4 (`npm run mg4`, butuh skill Anthropic
-   terpasang), C HTML motion-graphics-skills (`npm run new -- <nama> --style=<style>` + `npm run produce`). Baca `STYLE.md`
+   terpasang), C HTML motion-graphics-skills (`npm run new -- <nama>` dengan style aktif brand + `npm run produce`; ganti style: `npm run brand -- style <brand> <style>`). Baca `STYLE.md`
    style itu dan `Brands/<slug>/MOTION.md` (bila ada) sebelum mendesain. Selera visual dicatat per style (`npm run style -- selera`).
    Kanvas ditanya per video: jalur C dan edit footage langsung dalam 9:16, 16:9, 4:5, atau 1:1 (`--format=`); jalur A/B 9:16 + `npm run export`.
 4. Wajib preview + cek tata letak + `npm run qa` lolos sebelum diserahkan; `npm run posting` menghasilkan thumbnail (sampul khusus dari `posting/thumbnail.json`, 3 varian berpemicu psikologis yang jujur) + caption.
 5. Setelah pengguna menyetujui video final: `npm run drive -- <nama>` (bila Drive sudah diatur). Jangan unggah yang belum disetujui.
-   TikTok (opsional, ditanya per video: sekarang / jadwal WIB / jangan): `npm run tiktok -- <nama> --cek --sekarang|--jadwal="YYYY-MM-DD HH:MM"`
-   lalu tanpa `--cek`; akun = brand video, login sekali oleh pengguna sendiri (`npm run tiktok -- login <brand>`, QR dari aplikasi
-   TikTok). Jangan minta sandi/kode/cookie. Robot browser tidak resmi: gagal → laporkan, sarankan unggah manual.
-   Sampul wajib `thumbnail.jpg` (tanpa itu / gagal terpasang = tidak diunggah); caption maksimal 5 tagar.
+   Unggah TikTok / Instagram Reels / YouTube (opsional, ditanya per video dan per platform: sekarang / jadwal WIB / jangan):
+   `npm run tiktok|instagram|youtube -- <nama> --cek --sekarang|--jadwal=berikutnya|--jadwal="YYYY-MM-DD HH:MM"` lalu tanpa `--cek`.
+   Waktu tayang ikut jadwal brand (`npm run jadwal -- <brand>`): brand berjadwal → slot berikutnya; tanpa jadwal → `--sekarang`.
+   Akun = brand video; login sekali per brand oleh pengguna sendiri (`npm run <platform> -- login <brand>`: TikTok QR, Instagram
+   cookies.txt, YouTube OAuth). Jangan minta sandi/kode/token/cookie; jangan membuka `~/.config/content-creator/<platform>/`.
+   TikTok & Instagram tidak resmi (gagal/verifikasi → berhenti, laporkan, sarankan unggah manual); TikTok wajib sampul `thumbnail.jpg`;
+   jadwal Instagram = antrean lokal (penjadwal, Mac menyala); YouTube = API resmi, jadwal `publishAt`. Rincian: skill `references/unggah.md`.
 6. Jangan membuka, menampilkan, atau menyalin API key (`.env.local`).
 7. Aset AI Higgsfield (opsional, `npm run gen`): hanya dengan batas kredit yang disepakati pengguna; login hanya oleh pengguna
    (`higgsfield auth login`); tanpa teks, orang nyata, atau testimoni palsu di prompt; klip AI yang tampak nyata diberi label AI saat posting.

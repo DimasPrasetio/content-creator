@@ -10,11 +10,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, LOCAL_CONFIG, brandProfile, config, readJson } from "./lib.mjs";
+import { cli, DIRS, ENGINE, LOCAL_CONFIG, brandProfile, config, readJson } from "./lib.mjs";
 import { eleven, errText, isPaidPlanError, quota, ttsToFile } from "./eleven.mjs";
 
-const args = process.argv.slice(2);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { opt, flag } = cli();
 const client = eleven();
 const cfgPath = LOCAL_CONFIG; // voice tambahan milik workspace
 const cfg = config();
@@ -87,7 +86,7 @@ if (opt("add")) {
     }
     console.log(`  ${hit ?? n}: ${path.relative(process.cwd(), f)}`);
   }
-} else if (args.includes("--library")) {
+} else if (flag("library")) {
   const { voices } = await client.voices.getShared({
     language: "id",
     pageSize: 30,

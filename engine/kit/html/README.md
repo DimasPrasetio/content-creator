@@ -5,7 +5,7 @@ Kit ini membuat video explainer "papan tulis" (bawaan 1080×1920; juga 16:9, 4:5
 menulis `html/scenes.js`.
 
 ```
-npm run new -- <nama> [--style=<style>] [--warna=brand|style] [--format=16:9|4:5|1:1] [--bab=label|kartu]
+npm run new -- <nama> [--brand=<slug>] [--format=16:9|4:5|1:1] [--bab=label|kartu]
                                    # folder + kit + theme.js + kerangka scenes.js & storyboard.json
 npm run produce -- <nama> --draft  # contoh frame (tanpa kredit) -> preview/draft/board.png
 npm run produce -- <nama>          # voice -> cek cue -> sound -> preview -> render paralel -> QA ‖ posting
@@ -102,11 +102,27 @@ Jangan pakai `blink` pada elemen ber-atribut `opacity` (ditimpa jadi penuh) — 
 | `ctaBio(s, [["baris 1", "kata awal", "kata akhir"], ...], {label, cue})` | CTA stabilo + chip (label `THEME.cta.label`) |
 | `closing(s)` | penutup dari `THEME.closing` |
 
+## Komponen trading / pasar (v0.13)
+Warna arah dari tema: naik = `ok`, turun = `bad` (timpa `{up, down}`). Contoh brand: `Brands/trader-kampung/`.
+| Fungsi | Wujud |
+|---|---|
+| `monitor(x, y, w, h, t0, {symbol, tf, stand, grid, gutter})` → `box {x, y, w, h, tagX}` | layar platform chart: bingkai, bilah simbol/timeframe (mono), grid samar, kaki |
+| `candles(box, [[open, high, low, close], ...], t0, t1, {min, max, pad, volume, body, hollow})` → `chart {y(harga), x(i), slot}` | deret candlestick hijau/merah bersumbu, muncul berurutan t0..t1 (`volume: true` menyisakan 20% bawah untuk bar volume) |
+| `candle(cx, yHigh, yTop, yBot, yLow, w, naik, t0, o)` | satu candle bebas (koordinat layar) |
+| `trend(x1, y1, x2, y2, "up"\|"down", t0, {zig, steps, head, w, dur, col})` | panah tren tebal menyala; `zig` = amplitudo zigzag (higher high / lower low) |
+| `level(box, y, teks, warna, t0, {tag, tagW})` | garis support/resistance putus-putus + label + tag harga di kolom kanan (`box.tagX`) |
+| `volume(chart, [v, ...], t0, t1, {h})` | bar volume tumbuh di dasar chart, warna ikut arah candle |
+| `ticker(x, y, dari, ke, t0, t1, {dec, prefix, suffix, sign, size, col, anchor, mono, glow})` | harga/persen berjalan (count-up desimal, `sign` = tanda +) |
+| `disclaimer(s, teks?, {y})` | label kecil abu di puncak zona visual (bawaan `THEME.disclaimer`) |
+Gerak baru di `items`: `rise` (bar tumbuh dari dasar: yb, h, opacity) · `ticker` (from, to, dec, prefix, suffix, sign).
+Tema: `markImage: true` = `mark()`/`closing()` memakai logo `watermark.image` (thumbnail tetap memakai `mark` teks);
+`disclaimer` = teks disclaimer brand. Keduanya termasuk identitas brand (`Brands/<slug>/theme.json`).
+
 ## Tema = kit < style < identitas brand (< warna brand)
-`html/theme.js` dibuat `npm run new` dari: `theme.default.json` → `theme` milik **style** (`--style`, `"style"` di storyboard,
-atau style bawaan brand di `profile.json`) → **identitas brand** dari `Brands/<slug>/theme.json` (`watermark`, `mark`,
-`cta`, `closing`, `ui`, `storyboard.closingSfx`) → `colors` brand bila `warna` = `brand` (bawaan dari style; `--warna=style`
-= palet style). Tanpa style: `theme.default.json` + seluruh `Brands/<slug>/theme.json` (cara lama). Kunci di bawah boleh
+`html/theme.js` dibuat `npm run new` dari: `theme.default.json` → `theme` milik **style aktif brand** (`"style"` di
+`Brands/<slug>/profile.json`, diganti dengan `npm run brand -- style`) → **identitas brand** dari `Brands/<slug>/theme.json` (`watermark`, `mark`,
+`cta`, `closing`, `ui`, `storyboard.closingSfx`) → `colors` brand bila `warna` = `brand` (`warna` di profil brand; kosong =
+bawaan style, `style` = palet style). Tanpa style: `theme.default.json` + seluruh `Brands/<slug>/theme.json` (cara lama). Kunci di bawah boleh
 ditulis di style maupun brand; brand idealnya hanya berisi identitas + `colors`.
 `layout` ("aman" bawaan = zona aman TikTok, "penuh" = tata letak lama) · `timing` {lead, crossfade} · `colors` (bg, grid, panel, track, text, dim, accent, accent2, info, ok, warn, bad, extra) · `fonts` (head, body, mono) · `stroke` ·
 `progress` · `label.text` · `glow` · `highlight` {bg, fg} · `subtitle` {said, unsaid, key} · `watermark` {parts: [[teks, warna]], opacity, size (px, bawaan 36; thumbnail ikut diskalakan); atau `image` (logo, path relatif ke `Brands/<slug>/`, PNG transparan untuk latar gelap; disalin `npm run new` ke `html/watermark.*`, `size` = tinggi px, bawaan 40; thumbnail memakai `mark` teks)}

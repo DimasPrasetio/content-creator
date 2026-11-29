@@ -1,0 +1,44 @@
+name: CI
+
+# Hanya dijalankan manual (tab Actions → Run workflow). Pemeriksaan rutin memakai CI lokal:
+# bin/ci-lokal.sh (atau bin/ci-lokal.sh --pasang-hook agar jalan otomatis sebelum git push).
+on:
+  workflow_dispatch:
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sintaks JavaScript (node --check)
+        run: find . -name '*.mjs' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
+
+      - name: Sintaks Python (py_compile)
+        run: find engine/scripts -name '*.py' -print0 | xargs -0 python -m py_compile
+
+      - name: Pasang dependensi engine
+        working-directory: engine
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+          REMOTION_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: TypeScript (tsc --noEmit)
+        working-directory: engine
+        run: npx tsc --noEmit
+
+      - name: Skema pengaturan bawaan (style, config)
+        working-directory: engine
+        run: node scripts/selftest.mjs --only=skema

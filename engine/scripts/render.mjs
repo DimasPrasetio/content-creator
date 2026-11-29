@@ -6,14 +6,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
-import { DIRS, ENGINE, P, archiveResult, draftTiming, encodeFor, findLogo, parseScript, readJson, resolveName, run, writeLayout } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, archiveResult, draftTiming, encodeFor, findLogo, parseScript, readJson, resolveName, run, writeLayout } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const preview = args.includes("--preview");
-const frames = args.find((a) => a.startsWith("--frames="))?.slice("--frames=".length).split(",").map(Number);
+const { pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
+const preview = flag("preview");
+const frames = opt("frames").split(",").map(Number);
 
-const draft = args.includes("--draft");
+const draft = flag("draft");
 if (draft && !preview) throw new Error("--draft hanya untuk --preview (video akhir butuh voice over).");
 const paths = P(name);
 const timing = draft ? draftTiming(name) : readJson(paths.timing);

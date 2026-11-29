@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.13.0
+Rapikan arsitektur: perilaku dan keluaran tidak berubah (keluaran `--cek` ketiga platform identik sebelum/sesudah,
+selftest penuh lulus), kecuali model brand-style dan nama opsi yang disebut di bawah.
+- **Model brand-style**: satu brand memakai tepat satu style aktif (`style` wajib di `profile.json`), satu style boleh
+  dipakai banyak brand. Ganti lewat `npm run brand -- style <brand> <style> [--warna=brand|style]` (berlaku untuk video
+  berikutnya, catatan di profil). Tidak ada style per video: `npm run new`/`sinema` menolak `--style`/`--warna`;
+  `npm run edit` memakai `--jenis` (bawaan: style brand bila style edit, selain itu `ngobrol`). `brand -- new` wajib `--style`.
+- **Skema pengaturan** `scripts/core/schema.mjs` (tanpa dependensi) untuk `profile.json`, `style.json`, dan config;
+  dipakai `npm run check`, `npm run brand -- list`, `npm run selftest -- --only=skema`. Rujukan: [docs/SKEMA.md](docs/SKEMA.md).
+- **`lib.mjs` dipecah** ke `scripts/core/` (paths, script, project, brand, style, format, media, tools, args, schema,
+  upload, jadwal); `lib.mjs` tinggal barel sehingga impor lama tetap jalan.
+- **Satu parser argumen** `core/args.mjs` (`cli()`) menggantikan ±27 parser `--kunci=nilai` di tiap skrip.
+- **Modul unggah bersama** `core/upload.mjs`: login per brand, pembantu Python bersaring rahasia, status sesi, jadwal
+  jam lokal, cek berkas, cek unggahan ganda, job & riwayat. `tiktok.mjs`, `instagram.mjs`, `youtube.mjs` kini adaptor
+  tipis; logika jadwal pindah ke `core/jadwal.mjs`. YouTube kini memesan slot jadwal sebelum job ditulis (sama dengan TikTok).
+- **File raksasa dipecah**: `edit.mjs` → `scripts/edit/` (dasar, baru, rencana, sumber, transkrip, analisis; timeline,
+  potong, dan render tetap di `edit.mjs` karena berbagi state), `sinema.mjs` → `scripts/sinema/`, `tiktok_upload.py` →
+  paket `tiktok_unggah/`.
+- **SKILL.md** dari 663 menjadi ±340 baris alur inti; rincian pindah ke `skills/content-creator/references/`
+  (`memilih-style.md`, `produksi.md`, `edit-footage.md`, `higgsfield.md`, `unggah.md`) dan dibaca saat dibutuhkan.
+- `.gitignore` menolak `cookies*.txt`, `client_secret*.json`, `.env`, `*.log`. **CI lokal** `bin/ci-lokal.sh`
+  (salinan bersih HEAD: `node --check`, `py_compile`, `tsc --noEmit`, skema style/config bawaan); `--pasang-hook`
+  menjalankannya otomatis sebelum `git push`. Workflow GitHub Actions yang sama tersedia, hanya dijalankan manual.
+- **Unggah YouTube Shorts** `npm run youtube` (pembantu `scripts/youtube_upload.py`, **YouTube Data API v3 resmi**,
+  google-api-python-client 2.202.0 + google-auth-oauthlib 1.5.0, dipatok di setup): login OAuth per brand di browser
+  pengguna (`login <brand> --klien=<client_secret.json>`, OAuth client "Desktop app"; klien disimpan sekali di
+  `~/.config/content-creator/youtube/klien.json`, token per brand izin 600), `status [--periksa]`, `logout`. Unggah
+  `--sekarang` atau terjadwal lewat `publishAt` bawaan YouTube (15 menit-180 hari, `--jadwal=berikutnya` ikut jadwal
+  brand), unggah resumable + coba ulang, judul dari kalimat pertama caption (`--judul=`), deskripsi maks 15 tagar,
+  sampul `thumbnail.jpg` (gagal = catatan), label konten sintetis/AI otomatis, `--privasi=`, `--latihan`, `--cek`,
+  duplikat sha256, pengaman kanal profil brand. Vertikal ≤ 3 menit = Shorts. Riwayat `Projects/<nama>/youtube.json`.
+  Jadwal posting (`npm run jadwal`) kini juga platform `youtube`; muncul di `npm run akun`; `npm run selftest -- --only=youtube`.
+- **Jadwal posting per brand** `npm run jadwal` (`scripts/jadwal.mjs`): `profile.json` → `tiktok`/`instagram` →
+  `"jadwal": {"slot": ["HH:MM", ...]}` (jam WIB, tiap brand & platform boleh berbeda). `--jadwal=berikutnya` di
+  `npm run tiktok` dan `npm run instagram` = slot kosong pertama setelah jadwal terakhir brand itu (dibaca dari
+  `tiktok.json` & antrean Instagram, plus pesanan sementara agar unggahan beruntun tidak berebut slot). Brand tanpa
+  jadwal → bawaan unggah langsung; agent menawarkan `--sekarang`, bukan jam karangan.
+- **Unggah Instagram Reels** `npm run instagram` (pembantu `scripts/instagram_upload.py`, pustaka
+  [instagrapi](https://github.com/subzeroid/instagrapi) 3.2.22, dipatok di setup): login per brand dari `cookies.txt`
+  (tanpa sandi, sesi izin 600 di `~/.config/content-creator/instagram/<brand>/`), `status [--periksa]`, unggah
+  `--sekarang`, `--latihan`, `--cek`, `--tanpa-feed`; cek berkas (durasi 3 dtk-15 mnt, sampul wajib, caption ≤ 2200,
+  maks 5 tagar, duplikat sha256, akun profil brand). Jadwal = antrean lokal + penjadwal launchd tiap 5 menit.
+  Proyek beraset AI ditolak kecuali `--label-ai=tidak` (label AI tidak bisa dipasang lewat API). Muncul di `npm run akun`.
+
 ## 0.12.1
 - Kit HTML: watermark boleh berupa **logo gambar** (`watermark.image` di theme brand, path relatif ke `Brands/<slug>/`,
   PNG transparan untuk latar gelap). `npm run new` menyalinnya ke `html/watermark.*`; `size` = tinggi px (bawaan 40).

@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "content-creator",
-      "description": "Agent pembuat video pendek otomatis (Reels/TikTok): grill-me, ElevenLabs, motion graphics, QA, posting, Google Drive.",
+      "description": "Agent pembuat video otomatis (Reels/TikTok/Shorts, feed, YouTube): grill-me, ElevenLabs, motion graphics, edit footage, QA, posting, Google Drive, unggah TikTok/Instagram/YouTube.",
       "source": "./",
       "category": "productivity",
       "homepage": "https://github.com/DimasPrasetio/content-creator"

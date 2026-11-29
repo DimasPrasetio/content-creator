@@ -13,12 +13,10 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, loadStyle, normFormat, normTokens, readJson, resolveName } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, loadStyle, normFormat, normTokens, readJson, resolveName } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const has = (k) => args.includes(`--${k}`);
+const { pos, opt, has } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 const planFile = path.join(paths.dir, "edit.json");
 const plan = readJson(planFile, null);

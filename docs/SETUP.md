@@ -161,6 +161,51 @@ memotong kredit, dan paket "unlimited" tidak berlaku untuk pemakaian otomatis.
    `claude mcp add --transport http --scope user higgsfield https://mcp.higgsfield.ai/mcp`), lalu ketik `/mcp` di Claude
    Code dan login. Tidak dipasang bawaan agar pengguna tanpa akun Higgsfield tidak melihat peringatan "needs auth".
 
+## 5d. Instagram Reels (opsional, unggah setelah video disetujui)
+
+Satu akun Instagram per brand, login **tanpa sandi**: buka instagram.com di Chrome (login dengan akun brand), ekspor
+`cookies.txt` (format Netscape, mis. ekstensi "Get cookies.txt LOCALLY"), lalu:
+```bash
+cd <workspace>/Engine && npm run instagram -- login <brand> --cookies=<file>
+```
+Sesi tersimpan di `~/.config/content-creator/instagram/<brand>/` (izin 600, di luar workspace); hapus file cookies
+setelahnya dan **jangan logout** dari browser itu (sesinya ikut mati). Tulis akun yang diharapkan di
+`Brands/<brand>/profile.json` → `"instagram": {"akun": "@handle"}` sebagai pengaman.
+
+- `npm run instagram -- <nama> --sekarang` unggah langsung; `--latihan` cek sesi + berkas tanpa unggah; `--cek` tanpa jaringan.
+- `--jadwal="YYYY-MM-DD HH:MM"` (WIB, 5 menit-30 hari) masuk **antrean lokal**; pasang penjadwal sekali:
+  `npm run instagram -- penjadwal pasang` (agen launchd, cek tiap 5 menit selama Mac menyala; terlambat > 2 jam = terlewat).
+  `npm run instagram -- antrean` melihat/membatalkan (`--batal=<id>`).
+
+## 5e. YouTube Shorts (opsional, unggah setelah video disetujui)
+
+Memakai **YouTube Data API v3 resmi**, jadi tidak ada robot browser. Siapkan sekali (±10 menit) di
+[Google Cloud Console](https://console.cloud.google.com/):
+1. Buat proyek (mis. "content-creator"), lalu **APIs & Services → Library → YouTube Data API v3 → Enable**.
+2. **OAuth consent screen**: External, isi nama aplikasi & email, tambahkan akun Google Anda sebagai test user, lalu
+   **Publish app** (status "In production"). Selama masih "Testing", token login habis tiap 7 hari.
+3. **Credentials → Create credentials → OAuth client ID → Desktop app**, unduh JSON-nya (`client_secret_....json`).
+4. Login per brand (browser terbuka; pilih akun Google lalu kanal YouTube brand itu):
+```bash
+cd <workspace>/Engine && npm run youtube -- login <brand> --klien=<client_secret.json>
+```
+File klien disalin ke `~/.config/content-creator/youtube/klien.json` (izin 600), jadi brand berikutnya cukup
+`npm run youtube -- login <brand>`. Token per brand di `~/.config/content-creator/youtube/<brand>/` (izin 600). Opsional
+di `Brands/<brand>/profile.json`: `"youtube": {"akun": "@handle", "privasi": "public", "kategori": "27"}`.
+- `npm run youtube -- <nama> --sekarang` unggah langsung; `--jadwal="YYYY-MM-DD HH:MM"` (WIB, 15 menit-180 hari) atau
+  `--jadwal=berikutnya` memakai jadwal bawaan YouTube: video langsung terunggah sebagai private lalu tayang publik
+  sendiri pada jamnya. `--latihan` cek token + berkas tanpa unggah; `--cek` tanpa jaringan.
+- Judul = kalimat pertama `caption.txt` (≤ 100 karakter; ganti dengan `--judul="..."`), deskripsi = caption (maks 15
+  tagar), sampul = `thumbnail.jpg` (butuh kanal terverifikasi nomor HP; gagal = catatan saja). Label "konten
+  sintetis/AI" otomatis bila proyek beraset AI. Kuota gratis ±100 unggahan/hari per proyek Google Cloud.
+
+**Jadwal posting per brand (TikTok, Instagram & YouTube).** Tulis jam tayang tetap brand di `profile.json`, mis.
+`"tiktok": {"akun": "@handle", "jadwal": {"slot": ["07:00", "19:00"]}}`. Lalu `--jadwal=berikutnya` mengisi slot kosong
+berikutnya otomatis; `npm run jadwal` menampilkan jadwal semua brand. Brand tanpa `jadwal` diunggah langsung (`--sekarang`).
+- Memakai [instagrapi](https://github.com/subzeroid/instagrapi), API privat aplikasi Instagram, **tidak resmi**: bisa
+  rusak saat Instagram berubah, dan akun bisa diminta verifikasi atau dibatasi bila terlalu sering. Label "AI info" tidak
+  bisa dipasang otomatis: proyek beraset AI ditolak kecuali `--label-ai=tidak`; unggah manual bila perlu label.
+
 ## 6. Uji semua jalur
 
 ```bash
@@ -171,7 +216,7 @@ npm run selftest -- --real-voice                   # + suara ElevenLabs sungguha
 ## 7. Profil brand (sendiri atau dibagikan dalam tim)
 
 ```bash
-npm run brand -- new tokobaju --name="Toko Baju" --left="TOKO BAJU" --voice=NamaVoice --style=komik
+npm run brand -- new tokobaju --style=komik --name="Toko Baju" --left="TOKO BAJU" --voice=NamaVoice
 npm run brand -- list
 ```
 Lengkapi `Brands/<slug>/brand.md` + `MOTION.md` lewat skill `brand-intake` (cukup minta ke Claude: "set up my brand").
@@ -213,5 +258,9 @@ Tanpa itu, jalur A (Pop) dan C (HTML) tetap berjalan, dan `npm run check` menand
 | Drive `tidak bisa diakses` | akun Google belum punya akses Editor ke folder, atau token kedaluwarsa: `rclone config reconnect gdrive:` |
 | `npm run tiktok` gagal: login | sesi TikTok kedaluwarsa atau logout: `npm run tiktok -- login <brand>` |
 | `npm run tiktok` gagal di tengah formulir | tampilan TikTok berubah atau CAPTCHA (`alasan: captcha` → ulangi dengan `--jendela` dan selesaikan sendiri); lihat `Projects/<nama>/posting/tiktok-gagal.png`, unggah manual, perbarui plugin |
+| `npm run instagram` gagal: `login` / `tantangan` | sesi habis, logout di browser, atau Instagram minta verifikasi: selesaikan di aplikasi Instagram sendiri, ekspor ulang cookies.txt, `npm run instagram -- login <brand> --cookies=<file>` |
+| `npm run instagram` gagal: `dibatasi` | terlalu sering; tunggu beberapa jam, jangan diulang beruntun |
+| `npm run youtube` gagal: `login` | token dicabut atau OAuth consent screen masih "Testing" (habis 7 hari): Publish app, lalu `npm run youtube -- login <brand>` |
+| `npm run youtube` gagal: `izin` / `kuota` | YouTube Data API v3 belum diaktifkan di proyek Google Cloud, atau kuota harian habis (reset tengah malam waktu Pasifik) |
 | Unggah Drive sangat lambat | kecepatan upload koneksi Anda; video ±100 MB di 1 Mbps butuh ±15 menit (VPS jauh lebih cepat) |
 | File video terlalu besar (ratusan MB) | render sebelum v0.2.1: `npm run compress -- <nama>` (atau `--target=50MB`); setelan di `config.local.json` → `encode` |

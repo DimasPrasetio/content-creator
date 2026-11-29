@@ -2,8 +2,9 @@
 
 **Style = rasa, brand = identitas.** Satu folder per style bernama (nama mudah diingat, mis. "Papan Tulis", "Bara",
 "Arsip"). Style mengatur **cara bercerita, tata letak, huruf, peran warna, gerak, subtitle, musik, color grading**; brand
-(`Brands/<slug>/`) mengatur nama, brand pojok, logo/watermark, warna brand, CTA, penutup, voice. Brand mana pun dan jenis
-video apa pun boleh memakai style mana pun. Style bawaan plugin ada di `Engine/styles/<slug>/` (Komik, Ngobrol); folder
+(`Brands/<slug>/`) mengatur nama, brand pojok, logo/watermark, warna brand, CTA, penutup, voice. Satu brand memakai tepat
+satu style aktif (`style` di `profile.json`, ganti dengan `npm run brand -- style <brand> <style>`); satu style boleh
+dipakai banyak brand dan jenis video apa pun. Style bawaan plugin ada di `Engine/styles/<slug>/` (Komik, Ngobrol); folder
 ini untuk style milik Anda (menimpa bawaan dengan slug/alias sama).
 
 ```
@@ -21,8 +22,8 @@ npm run style -- show <style>                                 # isi, STYLE.md, s
 npm run style -- new <slug> --title="Nama" [--dari=<style>]   # style baru (kosong / turunan)
 npm run style -- save <proyek> <slug> --title="Nama"          # simpan rasa video yang sudah jadi
 npm run style -- selera <style> "<catatan>"                   # catat selera
-npm run new -- <nama> --style=<style> [--warna=brand|style]   # pakai di video animasi (jalur HTML)
-npm run edit -- <nama> --new --style=<style> --input=<file>   # pakai di edit footage
+npm run brand -- style <brand> <style> [--warna=brand|style]  # pasang ke brand (satu style aktif per brand)
+npm run edit -- <nama> --new --jenis=<style edit> --input=<file>  # jenis footage per proyek edit
 ```
 
 Sumber style baru: video referensi (dibedah), video yang sudah jadi (`save`), obrolan + contoh frame, atau

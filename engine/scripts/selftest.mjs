@@ -7,20 +7,22 @@
 //   --keep                          proyek uji tidak dihapus (untuk diperiksa)
 //   --only=podcast                  hanya bagian podcast + klip (v0.9)
 //   --only=layar | montase          hanya rekaman layar/tutorial atau vlog/montase (v0.10; juga cepat|buang|wajah|ai|v916|musik|vo|vlog)
+//   --only=skema                    hanya pemeriksaan skema pengaturan (config, profil brand, style)
 //   --only=tiktok                   hanya unggah TikTok (v0.11; halaman TikTok tiruan lokal, tanpa jaringan & tanpa akun)
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeChapters } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeChapters } from "./lib.mjs";
 import { podcastTest } from "./selftest_podcast.mjs";
 import { layarTest } from "./selftest_layar.mjs";
 import { tiktokTest } from "./selftest_tiktok.mjs";
+import { youtubeTest } from "./selftest_youtube.mjs";
 
-const args = process.argv.slice(2);
-const full = args.includes("--full");
-const real = args.includes("--real-voice");
-const keep = args.includes("--keep");
-const only = args.find((a) => a.startsWith("--only="))?.slice(7);
+const { opt, flag } = cli();
+const full = flag("full");
+const real = flag("real-voice");
+const keep = flag("keep");
+const only = opt("only");
 const NAME = "00000000-00-selftest";
 const p = P(NAME);
 // sampel bawaan plugin: naskah 3 scene + suara (selftest/sample.mp3), jadi tidak bergantung pada video di workspace
@@ -46,6 +48,11 @@ const finish = () => {
   console.log(failed ? `\n${failed} langkah GAGAL.` : "\nSemua langkah lulus.");
   process.exit(failed ? 1 : 0);
 };
+if (only === "skema" || !only) {
+  const bermasalah = (await import("./lib.mjs")).checkSettings();
+  rows.push({ langkah: "skema: config, profil brand, style", hasil: bermasalah.length ? "GAGAL" : "LULUS", detik: 0, catatan: bermasalah.map((b) => `${b.berkas}: ${b.masalah[0]}`).join(" | ").slice(0, 90) || "semua sah" });
+  if (only) finish();
+}
 if (only === "podcast") {
   console.log("Selftest podcast + klip (tanpa kredit)\n");
   podcastTest({ npm, rows, step, keep, sampleAudio: SAMPLE_AUDIO });
@@ -60,6 +67,12 @@ if (["layar", "montase", "cepat", "buang", "wajah", "ai", "musik", "vo", "vlog",
 if (only === "tiktok") {
   console.log("Selftest unggah TikTok (tiruan lokal, tanpa jaringan)\n");
   await tiktokTest({ npm, rows, step, keep });
+  finish();
+}
+
+if (only === "youtube") {
+  console.log("Selftest unggah YouTube (pustaka + fungsi murni, tanpa jaringan)\n");
+  await youtubeTest({ rows, step });
   finish();
 }
 
@@ -162,7 +175,7 @@ const raw = path.join(ENGINE, "work", "_edit-sample");
 mkdirSync(raw, { recursive: true });
 run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30", "-i", SAMPLE_AUDIO, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", path.join(raw, "footage.mp4")]);
 copyFileSync(SAMPLE_AUDIO.replace(/\.mp3$/, ".align.json"), path.join(raw, "footage.words.json"));
-npm("edit: proyek baru (style ngobrol lewat alias narration)", "edit", [NE, "--new", "--style=narration", `--input=${path.join(raw, "footage.mp4")}`, "--force"]);
+npm("edit: proyek baru (jenis ngobrol lewat alias narration)", "edit", [NE, "--new", "--jenis=narration", `--input=${path.join(raw, "footage.mp4")}`, "--force"]);
 npm("edit: normalisasi + analisis konteks", "edit", [NE, "--analyze"]);
 // aset AI (Higgsfield) lewat CLI tiruan: perkiraan biaya, batas kredit, unduh, cache -> klip penuh di kalimat ketiga
 process.env.HIGGSFIELD_BIN = path.join(ENGINE, "scripts", "stub", "higgsfield.mjs");
@@ -214,6 +227,13 @@ rmSync(raw, { recursive: true, force: true });
   const saved = JSON.parse(existsSync(path.join(SS, "style.json")) ? readFileSync(path.join(SS, "style.json"), "utf8") : "{}");
   rows.push({ langkah: "style: hasil simpan tanpa identitas brand", hasil: saved.theme?.fonts?.head === "Uji Head" && !("watermark" in (saved.theme ?? {})) && saved.title === "Uji Simpan" ? "LULUS" : "GAGAL", detik: 0, catatan: "Styles/<slug>/style.json" });
   npm("style: catat selera (nama tampilan)", "style", ["selera", "Uji Simpan", "contoh catatan selera"]);
+  // satu brand = satu style aktif: ganti style brand, video berikutnya ikut style baru (tanpa --style per video)
+  npm("style: ganti style brand (npm run brand -- style)", "brand", ["style", "zz-selftest-brand", "zz-selftest-simpan", "--warna=style"]);
+  const prof2 = JSON.parse(readFileSync(path.join(BR, "profile.json"), "utf8"));
+  npm("style: proyek memakai style brand yang baru", "new", [NS, "--refresh-kit"]);
+  const sb2 = JSON.parse(existsSync(ps.storyboard) ? readFileSync(ps.storyboard, "utf8") : "{}");
+  const okSwitch = prof2.style === "zz-selftest-simpan" && prof2.warna === "style" && /style zz-gaya-lama -> zz-selftest-simpan|style zz-selftest-gaya -> zz-selftest-simpan/.test(String(prof2.catatan ?? "")) && sb2.style === "zz-selftest-simpan" && sb2.warna === "style";
+  rows.push({ langkah: "style: brand ganti style, video baru ikut", hasil: okSwitch ? "LULUS" : "GAGAL", detik: 0, catatan: `profil ${prof2.style}/${prof2.warna ?? "-"} · storyboard ${sb2.style ?? "-"}/${sb2.warna ?? "-"}` });
   if (!keep) cleanStyle();
 }
 
@@ -270,7 +290,7 @@ ${lines.map((l, i) => `scene(${i});\n{ const s = ${i}; big(540, 420, "${l.key.to
   mkdirSync(raw2, { recursive: true });
   run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30", "-i", SAMPLE_AUDIO, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", path.join(raw2, "footage.mp4")]);
   copyFileSync(SAMPLE_AUDIO.replace(/\.mp3$/, ".align.json"), path.join(raw2, "footage.words.json"));
-  npm("edit 16:9: proyek baru", "edit", [NE2, "--new", "--style=ngobrol", "--format=16:9", `--input=${path.join(raw2, "footage.mp4")}`, "--force"]);
+  npm("edit 16:9: proyek baru", "edit", [NE2, "--new", "--jenis=ngobrol", "--format=16:9", `--input=${path.join(raw2, "footage.mp4")}`, "--force"]);
   npm("edit 16:9: analisis", "edit", [NE2, "--analyze"]);
   const ej2 = path.join(pe2.dir, "edit.json");
   if (existsSync(ej2)) {
@@ -296,6 +316,9 @@ layarTest({ npm, rows, step, keep, sampleAudio: SAMPLE_AUDIO, sampleMd: SAMPLE_M
 
 // 11) unggah TikTok (v0.11): halaman TikTok tiruan lokal, tanpa jaringan & tanpa akun
 await tiktokTest({ npm, rows, step, keep });
+
+// 12) unggah YouTube: pustaka Google API + fungsi murni, tanpa jaringan & tanpa akun
+await youtubeTest({ rows, step });
 
 if (keep) console.log(`Proyek uji disimpan: ${path.relative(ROOT, p.dir)}`);
 else clean();

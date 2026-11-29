@@ -10,12 +10,11 @@
 // Bila hasil tidak lebih kecil, file asli dipertahankan.
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import { ENCODE_DEFAULT, P, ROOT, archiveResult, bps, config, encodeFor, resolveName, run, x264Args } from "./lib.mjs";
+import { cli, ENCODE_DEFAULT, P, ROOT, archiveResult, bps, config, encodeFor, resolveName, run, x264Args } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, flag } = cli();
 const file = opt("file");
-const name = file ? null : resolveName(args.find((a) => !a.startsWith("--")));
+const name = file ? null : resolveName(pos[0]);
 const MB = (f) => statSync(f).size / 1048576;
 const probe = (f) => {
   const j = JSON.parse(run("ffprobe", ["-v", "error", "-show_entries", "format=duration,bit_rate", "-of", "json", f]));
@@ -58,7 +57,7 @@ if (file) {
   const p = P(name);
   if (!existsSync(p.result)) throw new Error(`Video belum ada: ${path.relative(ROOT, p.result)}`);
   mkdirSync(p.work, { recursive: true });
-  const variants = args.includes("--all")
+  const variants = flag("all")
     ? readdirSync(p.resultDir).filter((f) => f.startsWith(`${name}.`) && f.endsWith(".mp4") && f !== `${name}.mp4`).map((f) => path.join(p.resultDir, f))
     : [];
   for (const src of [p.result, ...variants]) {

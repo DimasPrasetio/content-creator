@@ -1,8 +1,10 @@
-// Mesin edit footage berbasis STYLE (bukan brand): footage talking-head -> video sesuai style (mis. ngobrol), kanvas
+// Mesin edit footage: footage -> video sesuai JENIS footage (style edit: ngobrol, siniar, layar, kilas), kanvas
 // edit.json "format" (bawaan 9:16 1080x1920; 16:9 1920x1080 untuk YouTube/video panjang, 4:5, 1:1).
 //
-//   npm run edit -- <nama> --new --style=ngobrol --input=/path/a.mov[,b.mov] [--brand=<slug>]
+//   npm run edit -- <nama> --new [--jenis=ngobrol|siniar|layar|kilas] --input=/path/a.mov[,b.mov] [--brand=<slug>]
 //        proyek baru: footage disalin ke Projects/<nama>/assets/raw/, dibuat Projects/<nama>/edit.json
+//        --jenis = jenis footage per proyek (bicara, podcast, rekaman layar, montase); bawaan = style aktif brand bila
+//        style itu style edit, selain itu ngobrol. Identitas (watermark, CTA, voice) tetap dari brand.
 //   npm run edit -- <nama> --analyze [--estimate]   (--estimate: hanya perkiraan menit Speech to Text, gratis)
 //        normalisasi (30 fps tetap, HDR->SDR, audio 48 kHz) + transkrip per kata (ElevenLabs Scribe) + analisis wajah,
 //        gerak, cahaya, noise -> Projects/<nama>/edit/konteks.md (dibaca agent) + kerangka "sentences" di edit.json
@@ -28,492 +30,50 @@
 // Style: Styles/<slug>/style.json di workspace (hasil analisis referensi pengguna) > Engine/styles/<slug>/ (bawaan plugin).
 // Brand (--brand) hanya identitas: brand pojok & kamus; rasa video dari style.
 // Format edit.json & tata bahasa visual: Engine/styles/README.md.
+// Modul: edit/ (baru = proyek baru, rencana = edit.json, sumber = normalisasi, transkrip, analisis = --analyze) ·
+// edit_plan.mjs (perhitungan murni: zoom, ketukan, momen) · edit_*.py (analisis gambar/suara, grading, podcast).
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DIRS, ENGINE, FORMATS, P, ROOT, archiveResult, bps, deepMerge, duration, encodeFor, listStyles, loadStyle, normFormat, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
-import { activityIn, beatSlots, pickMoments, screenRanges, splitSlots, topWindows, zoomBox, zoomKeys } from "./edit_plan.mjs";
+import { cli, ENGINE, P, ROOT, archiveResult, duration, encodeFor, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
+import { activityIn, beatSlots, pickMoments, screenRanges, splitSlots, zoomBox, zoomKeys } from "./edit_plan.mjs";
+import { analyze, estimate } from "./edit/analisis.mjs";
+import { proyekBaru } from "./edit/baru.mjs";
+import { FPS, MEDIA, PY, say, sha } from "./edit/dasar.mjs";
+import { muatRencana } from "./edit/rencana.mjs";
+import { sumber } from "./edit/sumber.mjs";
+import { transkrip } from "./edit/transkrip.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const has = (k) => args.includes(`--${k}`);
+const { pos, opt, has } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
-const PY = path.join(ENGINE, ".venv", "bin", "python");
-const FPS = 30;
 const planFile = path.join(paths.dir, "edit.json");
 const edir = path.join(paths.work, "edit");
 const pdir = path.join(paths.dir, "edit");
 mkdirSync(edir, { recursive: true });
-const sha = (x) => createHash("sha1").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex").slice(0, 12);
-const say = (m) => console.log(`\n== ${m}`);
-const probeJson = (f) => JSON.parse(run("ffprobe", ["-v", "error", "-show_entries", "stream=index,codec_type,width,height,r_frame_rate,color_transfer,color_primaries:stream_side_data=rotation:format=duration", "-of", "json", f]));
-
-/** Style edit (kind "edit"): Styles/<slug>/ milik pengguna menimpa bawaan Engine/styles/<slug>/; nama lama (alias) dikenali. */
-const editStyle = (name) => {
-  const st = loadStyle(name);
-  if (st.kind !== "edit") throw new Error(`Style "${st.slug}" adalah style animasi (jalur ${st.jalur ?? "html"}), bukan style edit footage. Style edit: ${listStyles().filter((x) => x.kind === "edit").map((x) => x.slug).join(", ")}`);
-  return st;
-};
 
 // ---------------------------------------------------------------- proyek baru
 if (has("new")) {
-  const est = editStyle(opt("style") ?? "ngobrol"), style = est.slug;
-  const inputs = (opt("input") ?? "").split(",").filter(Boolean);
-  if (!inputs.length) throw new Error("--input=<footage.mp4>[,<footage2.mov>] wajib");
-  const raw = path.join(paths.dir, "assets", "raw");
-  mkdirSync(raw, { recursive: true });
-  const copyIn = (f, i, dir) => {
-    if (!existsSync(f)) throw new Error(`File tidak ada: ${f}`);
-    mkdirSync(dir, { recursive: true });
-    const dst = path.join(dir, `${String(i + 1).padStart(2, "0")}-${path.basename(f).replace(/[^\w.-]+/g, "_")}`);
-    copyFileSync(f, dst);
-    // transkrip sidecar ikut disalin bila ada (<footage>.words.json)
-    const side = f.replace(/\.[^./]+$/, ".words.json");
-    if (existsSync(side)) copyFileSync(side, dst.replace(/\.[^./]+$/, ".words.json"));
-    return { file: path.relative(paths.dir, dst) };
-  };
-  const sources = inputs.map((f, i) => copyIn(f, i, raw));
-  // v0.10: jenis footage (bicara | layar | montase), narasi (rekaman | ai | musik), kamera wajah, B-roll, musik
-  const kind = opt("kind") ?? est.footage ?? "bicara";
-  if (!["bicara", "layar", "montase"].includes(kind)) throw new Error("--kind=bicara | layar | montase");
-  const narasi = opt("narasi") ?? (kind === "montase" ? "musik" : "rekaman");
-  if (!["rekaman", "ai", "musik"].includes(narasi) || (narasi === "musik" && kind !== "montase") || (narasi === "rekaman" && kind === "montase") || (narasi === "ai" && kind === "bicara"))
-    throw new Error("--narasi: bicara = rekaman, layar = rekaman | ai, montase = musik | ai");
-  const fc = opt("facecam") ? Number(opt("facecam")) : null;
-  if (fc !== null && (kind !== "layar" || narasi !== "rekaman" || !(fc >= 1 && fc <= sources.length) || sources.length < 2)) throw new Error(`--facecam=N: nomor footage kamera wajah untuk --kind=layar bersuara sendiri (bukan --narasi=ai), dengan minimal 2 footage`);
-  const idle = opt("idle");
-  if (idle && !["cepat", "buang", "utuh"].includes(idle)) throw new Error("--idle=cepat | buang | utuh");
-  const broll = (opt("broll") ?? "").split(",").filter(Boolean).map((f, i) => copyIn(f, i, path.join(paths.dir, "assets", "broll")));
-  const music = opt("music") ? { file: copyIn(opt("music"), 0, path.join(paths.dir, "assets", "music")).file } : null;
-  const extra = { ...(kind !== "bicara" ? { kind } : {}), ...(narasi !== "rekaman" ? { narasi } : {}), ...(kind === "layar" ? { screen: fc === 1 ? 2 : 1 } : {}),
-    ...(fc ? { facecam: { src: fc } } : {}), ...(idle ? { idle } : {}), ...(broll.length ? { broll } : {}), ...(music ? { music } : {}),
-    ...(opt("duration") ? { duration: [Math.max(5, Number(opt("duration")) - 5), Number(opt("duration")) + 5] } : {}) };
-  if (existsSync(planFile) && !has("force")) throw new Error(`${path.relative(ROOT, planFile)} sudah ada (--force untuk menimpa)`);
-  const brandSlug = opt("brand");
-  // kanvas: --format, atau bawaan style (Siniar = 16:9), atau 9:16
-  const format = normFormat(opt("format") ?? (est.canvas?.width > est.canvas?.height ? "16:9" : "9:16"));
-  // podcast/wawancara: jumlah pembicara (2-4) dan kamera dari sesi yang sama (multicam: disinkron dari suara)
-  const nSpk = Number(opt("speakers") ?? 0);
-  if (nSpk && !(nSpk >= 2 && nSpk <= 4)) throw new Error("--speakers=2..4 (podcast/wawancara, maksimal 4 orang)");
-  const multicam = has("multicam");
-  if (multicam && sources.length < 2) throw new Error("--multicam butuh minimal 2 footage (kamera dari sesi rekaman yang sama)");
-  const audioSrc = Number(opt("audio-src") ?? 1);
-  if (multicam && !(audioSrc >= 1 && audioSrc <= sources.length)) throw new Error(`--audio-src=1..${sources.length} (footage yang suaranya dipakai)`);
-  writeFileSync(planFile, JSON.stringify({ style, ...(format !== "9:16" ? { format } : {}), ...(brandSlug ? { profile: brandSlug } : {}), brand: { left: "", right: "" },
-    ...(nSpk ? { speakers: Array.from({ length: nSpk }, (_, k) => ({ id: "ABCD"[k], name: "", title: "" })) } : {}),
-    ...(multicam ? { multicam: true, audio: audioSrc } : {}), ...extra, sources, glossary: {}, sentences: [] }, null, 2) + "\n");
-  const kindTxt = kind === "layar" ? `, rekaman layar${fc ? ` + kamera wajah src${fc}` : ""}` : kind === "montase" ? ", montase" : "";
-  console.log(`Proyek edit: ${path.relative(ROOT, paths.dir)}/ (style ${style}, ${sources.length} footage${kindTxt}${narasi === "ai" ? ", voice over AI" : ""}${broll.length ? `, ${broll.length} B-roll` : ""}${music ? ", musik dari file" : ""}${nSpk ? `, ${nSpk} pembicara` : ""}${multicam ? `, multikamera (suara src${audioSrc})` : ""}).`);
-  console.log(narasi === "ai" ? `Lanjut: npm run edit -- ${name} --analyze, lalu tulis Projects/${name}/script.md (satu ## per langkah) dan npm run voice -- ${name}` : `Lanjut: npm run edit -- ${name} --analyze`);
+  proyekBaru({ name, paths, planFile, opt, has });
   process.exit(0);
 }
 
-const plan = readJson(planFile, null);
-if (!plan) throw new Error(`Belum ada ${path.relative(ROOT, planFile)}: npm run edit -- ${name} --new --style=<style> --input=<footage>`);
-const S = editStyle(plan.style ?? "ngobrol");
-// kanvas (v0.8): edit.json "format"; 9:16 = perilaku lama persis
-const CV = FORMATS[normFormat(plan.format)], CW = CV.w, CH = CV.h, ASP = CW / CH, LAND = CW > CH, V916 = CV.format === "9:16";
-const SUB_Y0 = V916 ? S.type?.subtitle?.zoneY?.[0] ?? 1244 : CV.safe.b - (LAND ? 150 : 170);
-const pace = S.pace ?? {};
-// podcast (v0.9): pembicara, multikamera, sumber suara (nomor footage 1..n di edit.json, indeks 0.. di sini)
-const NSPK = plan.speakers?.length ?? 0, DIAR = NSPK >= 2;
-const MC = !!plan.multicam && plan.sources.length > 1;
-const AUD = MC ? Math.max(0, (plan.audio ?? 1) - 1) : -1;
-const PODPY = path.join(ENGINE, "scripts", "edit_podcast.py");
-// v0.10: jenis footage & narasi; layar = sumber rekaman layar (indeks), FC = kamera wajah (indeks) atau -1
-const KIND = plan.kind ?? S.footage ?? "bicara", LAYAR = KIND === "layar", MONTASE = KIND === "montase";
-const NARASI = plan.narasi ?? (MONTASE ? "musik" : "rekaman"), VO = NARASI === "ai", MUSIK = NARASI === "musik";
-const SCR = LAYAR ? (plan.screen ?? 1) - 1 : -1;
-const FC = LAYAR && plan.facecam?.src ? plan.facecam.src - 1 : -1;
-// sumber suara (waktu acuan): multikamera "audio"; layar = "audio" atau rekaman layar
-const AUDI = MC ? AUD : LAYAR ? (plan.audio ?? SCR + 1) - 1 : -1;
-const SYNCED = MC || (LAYAR && FC >= 0);
-const offOf = (i) => (SYNCED ? plan.sources[i]?.offset ?? 0 : 0);
-const MEDIA = path.join(ENGINE, "scripts", "edit_media.py");
-const SC = S.screen ?? {}, MT = S.montage ?? {};
+const R = muatRencana({ name, planFile });
+const { plan, S, CV, CW, CH, ASP, LAND, V916, SUB_Y0, pace, DIAR, MC, AUD, KIND, LAYAR, MONTASE, NARASI, VO, MUSIK, SCR, FC, SYNCED, offOf, SC, MT } = R;
 
 // ---------------------------------------------------------------- 1. normalisasi + analisis
-const ffFilters = (() => { try { return run("ffmpeg", ["-hide_banner", "-filters"]); } catch { return ""; } })();
-const hasFilter = (f) => new RegExp(`\\s${f}\\s`).test(ffFilters);
-const srcInfo = (i) => path.join(edir, `src${i + 1}.json`);
-const srcNorm = (i) => path.join(edir, `src${i + 1}.mp4`);
-const srcWav = (i) => path.join(edir, `src${i + 1}.wav`);
-
-const normalize = (i) => {
-  const src = path.join(paths.dir, plan.sources[i].file);
-  if (!existsSync(src)) throw new Error(`Footage hilang: ${plan.sources[i].file}`);
-  const st = statSync(src);
-  const R = plan.sources[i].range; // klip dari proyek induk: hanya rentang [a, b] detik
-  const isScr = i === SCR;
-  const key0 = [src, st.size, st.mtimeMs, 2, ...(V916 ? [] : [CV.format]), ...(R ? [R] : []), ...(DIAR ? ["keep"] : []), ...(isScr ? ["layar"] : [])];
-  const key = sha(key0);
-  const info = readJson(srcInfo(i), {});
-  if (info.key === key && existsSync(srcNorm(i)) && existsSync(srcWav(i))) return info;
-  const pr = probeJson(src);
-  const v = pr.streams.find((s) => s.codec_type === "video");
-  if (!v) throw new Error(`${plan.sources[i].file}: tidak ada video`);
-  const rot = Math.abs(v.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0) % 180 === 90;
-  const [w, h] = rot ? [v.height, v.width] : [v.width, v.height];
-  const hdr = ["smpte2084", "arib-std-b67"].includes(v.color_transfer);
-  // "vertical" = sumber sudah sebentuk kanvas (9:16: tinggi/lebar > 1,6; format lain: rasio selisih < 4%)
-  const vertical = V916 ? h / w > 1.6 : Math.abs(w / h - ASP) / ASP < 0.04;
-  // ukuran kerja: sebentuk kanvas -> ukuran kanvas (isi penuh); lainnya -> tinggi 1920 bila sumber >= 1440, selain itu 1080
-  // podcast: sumber sebentuk kanvas yang lebih tajam dari kanvas disimpan tajam (maks 2160p) agar potongan dekat ke satu
-  // orang dari rekaman lebar tetap jernih
-  const keepRes = DIAR && vertical && h > CH;
-  // rekaman layar (v0.10): resolusi asli (maks lebar 3840) tanpa dipotong, agar tulisan tetap tajam saat di-zoom
-  const sw = Math.min(w, 3840), sh = Math.round((h * sw) / w);
-  let outH = keepRes ? Math.min(h, 2160) - (Math.min(h, 2160) % 2) : vertical ? CH : h >= 1440 ? 1920 : 1080;
-  let outW = keepRes ? Math.round((outH * ASP) / 2) * 2 : vertical ? CW : Math.round((w * outH) / h / 2) * 2;
-  if (isScr) { outW = sw - (sw % 2); outH = sh - (sh % 2); }
-  const pre = R ? ["-ss", String(R[0]), "-to", String(R[1])] : [];
-  const vf = [];
-  let hdrHow = "";
-  if (hdr) {
-    if (hasFilter("zscale")) {
-      vf.push("zscale=t=linear:npl=100", "format=gbrpf32le", "zscale=p=bt709", "tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv", "format=yuv420p");
-      hdrHow = "zscale+tonemap";
-    } else if (process.platform === "darwin" && hasFilter("scale_vt")) {
-      pre.push("-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld");
-      vf.push("scale_vt=color_matrix=bt709:color_primaries=bt709:color_transfer=bt709", "hwdownload", "format=p010le");
-      hdrHow = "VideoToolbox";
-    } else {
-      console.warn(`! ${plan.sources[i].file} HDR, tetapi ffmpeg tanpa zscale/scale_vt: warna bisa pucat (ekspor SDR dari kamera, atau jalankan ulang setup)`);
-      hdrHow = "tanpa tone mapping";
-    }
-  }
-  vf.push(`fps=${FPS}`, vertical && !isScr ? `scale=${outW}:${outH}:force_original_aspect_ratio=increase,crop=${outW}:${outH}` : `scale=${outW}:${outH}`, "setsar=1", "format=yuv420p");
-  process.stdout.write(`  normalisasi ${plan.sources[i].file} (${w}x${h}${hdr ? `, HDR -> SDR lewat ${hdrHow}` : ""}) ... `);
-  run("ffmpeg", ["-v", "error", "-y", ...pre, "-i", src, "-map", "0:v:0", "-vf", vf.join(","), "-c:v", "libx264", "-preset", "veryfast", "-crf", isScr ? "12" : "14", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-an", srcNorm(i)]);
-  // footage tanpa suara (rekaman layar bisu, klip montase): wav hening sepanjang videonya
-  const hasAudio = pr.streams.some((x) => x.codec_type === "audio");
-  if (hasAudio) run("ffmpeg", ["-v", "error", "-y", ...(R ? ["-ss", String(R[0]), "-to", String(R[1])] : []), "-i", src, "-map", "0:a:0", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", srcWav(i)]);
-  else run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", duration(srcNorm(i)).toFixed(3), "-c:a", "pcm_s16le", srcWav(i)]);
-  console.log("OK");
-  const out = { key, file: plan.sources[i].file, w: outW, h: outH, srcW: w, srcH: h, hdr, hdrHow, vertical: isScr ? false : vertical, ...(isScr ? { screen: true } : {}), audio: hasAudio, duration: duration(srcNorm(i)), ...(R ? { range: R } : {}) };
-  writeFileSync(srcInfo(i), JSON.stringify(out, null, 2));
-  return out;
-};
-
-const FILLER = new Set((pace.dropFillers ?? ["eh", "em", "emm", "anu", "hmm"]).map((x) => x.toLowerCase()));
-const norm = (w) => normTokens(w).join("");
-const glossary = Object.fromEntries(Object.entries(plan.glossary ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
-/** Terapkan glosarium (koreksi salah dengar dari konteks), pertahankan tanda baca. */
-const fix = (w) => {
-  const m = w.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}][\p{L}\p{N}'-]*)([^\p{L}\p{N}]*)$/u);
-  if (!m) return w;
-  const g = glossary[m[2].toLowerCase()];
-  return g ? m[1] + g + m[3] : w;
-};
-
-/** Label pembicara mentah (speaker_0, S1, ...) -> A, B, C, D menurut kemunculan pertama; label A-Z dibiarkan (proyek induk/sidecar). */
-const relabel = (words) => {
-  const map = new Map();
-  for (const w of words) if (w.spk && !/^[A-Z]$/.test(w.spk) && !map.has(w.spk)) map.set(w.spk, null);
-  const used = new Set(words.map((w) => w.spk).filter((x) => /^[A-Z]$/.test(x ?? "")));
-  let k = 0;
-  for (const raw of map.keys()) { while (used.has("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[k])) k++; map.set(raw, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[k]); used.add(map.get(raw)); }
-  return words.map((w) => (w.spk && map.has(w.spk) ? { ...w, spk: map.get(w.spk) } : w));
-};
-
-/**
- * Pasangkan pembicara dengan tampilan kamera dari gerak mulut: skor = rata-rata gerak mulut di kursi itu saat pembicara bicara
- * dikurangi saat orang lain bicara. Kamera dekat (multikamera, satu wajah) dulu, lalu kursi di rekaman lebar.
- */
-const assignViews = (analysisArr, wordsArr) => {
-  const score = (i, j, id) => {
-    const a = analysisArr[i], m = a?.seatMouth?.[j];
-    if (!m?.length) return 0;
-    const off = MC ? plan.sources[i].offset ?? 0 : 0;
-    const ws = MC ? wordsArr[AUD] : wordsArr[i];
-    let on = 0, nOn = 0, oth = 0, nOth = 0;
-    for (const w of ws) {
-      if (!w.spk) continue;
-      for (let t = w.s; t < w.e; t += 0.1) {
-        const k = Math.round((t - off) * a.fps);
-        if (k < 0 || k >= m.length) continue;
-        if (w.spk === id) (on += m[k]), nOn++;
-        else (oth += m[k]), nOth++;
-      }
-    }
-    return nOn ? on / nOn - (nOth ? oth / nOth : 0) : 0;
-  };
-  // pasangan terbaik (brute force, <= 4 pembicara): tiap slot paling banyak satu pembicara
-  const best = (ids, slots) => {
-    let top = { sum: -1e9, pick: [] };
-    const rec = (k, used, sum, pick) => {
-      if (k === ids.length) { if (sum > top.sum) top = { sum, pick: [...pick] }; return; }
-      rec(k + 1, used, sum, [...pick, null]);
-      slots.forEach((sl, q) => { if (!used.has(q)) { const sc = score(sl.i, sl.j, ids[k]); if (sc > 0.3) rec(k + 1, new Set([...used, q]), sum + sc, [...pick, { ...sl, sc }]); } });
-    };
-    rec(0, new Set(), 0, []);
-    return top.pick;
-  };
-  const ids = plan.speakers.map((x) => x.id);
-  const close = MC ? analysisArr.map((a, i) => ({ i, j: 0, n: a?.seats?.length ?? 0 })).filter((x) => x.n === 1) : [];
-  const wideIdx = plan.wide ? plan.wide - 1 : analysisArr.map((a, i) => ({ i, n: a?.seats?.length ?? 0 })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n)[0]?.i;
-  const pc = best(ids, close);
-  const pw = wideIdx !== undefined ? best(ids, (analysisArr[wideIdx]?.seats ?? []).map((_, j) => ({ i: wideIdx, j }))) : [];
-  plan.speakers.forEach((sp, k) => {
-    sp.auto = { cam: pc[k] ? pc[k].i + 1 : null, wide: pw[k] ? wideIdx + 1 : null, seat: pw[k] ? pw[k].j + 1 : null,
-      skor: { cam: pc[k] ? +pc[k].sc.toFixed(2) : null, seat: pw[k] ? +pw[k].sc.toFixed(2) : null } };
-  });
-};
-
-const analyze = async () => {
-  say("1/2 Normalisasi + transkrip + analisis footage");
-  const { transcribe } = await import("./eleven.mjs");
-  const infos = [];
-  for (let i = 0; i < plan.sources.length; i++) {
-    const info = normalize(i);
-    const wf = path.join(edir, `src${i + 1}.words.json`);
-    // transkrip sidecar (mis. dari editor lain / selftest): <footage>.words.json berisi [{w, s, e, spk?}] -> tanpa kredit
-    const side = path.join(paths.dir, plan.sources[i].file).replace(/\.[^./]+$/, ".words.json");
-    const from = plan.sources[i].from; // klip: transkrip diambil dari proyek induk (tanpa kredit)
-    const wkey = DIAR || from ? sha([info.key, NSPK, from ?? null]) : info.key;
-    if (!existsSync(wf) || readJson(wf, {}).key !== wkey) {
-      // tanpa transkrip: kamera tambahan (multikamera / kamera wajah rekaman layar), voice over AI, montase musik
-      const extraCam = (MC && i !== AUD) || (LAYAR && i !== AUDI) || VO || MUSIK;
-      const viaSide = !from && existsSync(side);
-      process.stdout.write(`  transkrip src${i + 1} (${extraCam ? (VO ? "voice over AI: kata dari npm run voice" : MUSIK ? "montase musik: tanpa narasi" : `kamera tambahan: suara memakai src${AUDI + 1}`) : from ? `dari proyek ${from.project}` : viaSide ? `file ${path.basename(side)}` : `Speech to Text ElevenLabs, ${(info.duration / 60).toFixed(1)} menit audio${DIAR ? `, ${NSPK} pembicara` : ""}`}) ... `);
-      let words, diar = null;
-      if (extraCam) words = [];
-      else if (from) {
-        const R = plan.sources[i].range;
-        const pw = readJson(path.join(P(from.project).work, "edit", `src${from.src + 1}.words.json`), null);
-        if (!pw) throw new Error(`Transkrip proyek induk ${from.project} tidak ada: jalankan npm run edit -- ${from.project} --analyze`);
-        words = pw.words.filter((w) => w.s >= R[0] && w.e <= R[1]).map((w) => ({ ...w, s: +(w.s - R[0]).toFixed(3), e: +(w.e - R[0]).toFixed(3) }));
-        diar = pw.diar ?? null;
-      } else if (viaSide) words = readJson(side).map((w) => ({ w: w.w, s: w.s, e: w.e, p: w.p ?? 1, ...(w.spk ? { spk: String(w.spk) } : {}) }));
-      else {
-        // audio panjang dikirim terkompresi (unggah lebih cepat; ditagih per durasi, bukan ukuran)
-        let f = srcWav(i);
-        if (info.duration > 120) {
-          f = srcWav(i).replace(/\.wav$/, ".stt.m4a");
-          run("ffmpeg", ["-v", "error", "-y", "-i", srcWav(i), "-c:a", "aac", "-b:a", "64k", f]);
-        }
-        words = await transcribe(f, plan.language ?? "id", { diarize: DIAR, speakers: DIAR ? NSPK : undefined });
-        if (DIAR && words.some((w) => w.spk)) diar = "scribe";
-      }
-      if (DIAR && words.length && words.some((w) => !w.spk)) {
-        // cadangan lokal: sidik suara (resemblyzer) dikelompokkan jadi NSPK pembicara
-        const tmp = path.join(edir, `src${i + 1}.diar.json`);
-        writeFileSync(tmp, JSON.stringify(words));
-        execFileSync(PY, [PODPY, "diarize", "--audio", srcWav(i), "--words", tmp, "--n", String(NSPK), "--out", tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-        words = readJson(tmp);
-        diar = "lokal";
-      }
-      if (DIAR) words = relabel(words);
-      writeFileSync(wf, JSON.stringify({ key: wkey, words, ...(diar ? { diar } : {}) }));
-      console.log(`${words.length} kata${diar ? ` · pembicara: ${diar === "lokal" ? "dikenali lokal (resemblyzer)" : diar}` : ""}`);
-    }
-    const af = path.join(edir, `src${i + 1}.analysis.json`);
-    const seatsN = DIAR ? NSPK : 0, centers = plan.sources[i].seatCenters ?? null;
-    const akey = seatsN || centers ? sha([info.key, seatsN, centers]) : info.key;
-    if (!existsSync(af) || readJson(af, {}).key !== akey) {
-      process.stdout.write(`  analisis wajah/gerak/warna/suara src${i + 1} ... `);
-      const r = JSON.parse(execFileSync(PY, [path.join(ENGINE, "scripts", "edit_analyze.py"), "--src", srcNorm(i), "--audio", srcWav(i), "--out", af,
-        ...(i === SCR ? ["--fps", "2"] : info.duration > 900 ? ["--fps", "5"] : []), ...(seatsN ? ["--seats", String(seatsN)] : []), ...(centers ? ["--centers", JSON.stringify(centers)] : [])], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 }));
-      const a = readJson(af);
-      writeFileSync(af, JSON.stringify({ key: akey, ...a }));
-      console.log(`wajah ${Math.round(r.faceRate * 100)}% sampel${seatsN ? ` · ${r.seats.length} posisi orang` : ""}`);
-    }
-    // rekaman layar: bagian yang berubah per sampel (zoom otomatis, layar diam/loading); montase: mutu momen per klip
-    const media = (kind, f, out, k) => {
-      if (existsSync(out) && readJson(out, {}).key === k) return;
-      process.stdout.write(`  ${kind === "activity" ? "aktivitas layar" : "momen terbaik"} ${path.basename(f)} ... `);
-      const r = JSON.parse(execFileSync(PY, [MEDIA, kind, "--src", f, "--out", out], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 }));
-      writeFileSync(out, JSON.stringify({ key: k, ...readJson(out) }));
-      console.log(kind === "activity" ? `${r.active}/${r.samples} sampel berubah${r.noise ? `, ${r.noise} sel derau diabaikan` : ""}` : "OK");
-    };
-    if (i === SCR) media("activity", srcNorm(i), path.join(edir, `src${i + 1}.activity.json`), info.key);
-    if (MONTASE) media("moments", srcNorm(i), path.join(edir, `src${i + 1}.moments.json`), info.key);
-    // lembar kontak (maks ±24 baris x 8 frame) untuk dilihat agent
-    const sheet = path.join(pdir, `kontak-src${i + 1}.jpg`);
-    mkdirSync(pdir, { recursive: true });
-    const every = Math.max(2, Math.ceil(info.duration / 192));
-    if (!existsSync(sheet) || statSync(sheet).mtimeMs < statSync(srcNorm(i)).mtimeMs)
-      run("ffmpeg", ["-v", "error", "-y", "-i", srcNorm(i), "-vf", `fps=1/${every},scale=180:-2,tile=8x${Math.max(1, Math.ceil(info.duration / every / 8))}`, "-frames:v", "1", "-q:v", "4", sheet]);
-    infos.push(info);
-  }
-  // B-roll (vlog bicara + B-roll): momen terbaik per klip untuk konteks
-  for (const [k, b] of (plan.broll ?? []).entries()) {
-    const f = path.join(paths.dir, b.file), out = path.join(edir, `broll${k + 1}.moments.json`);
-    if (!existsSync(f)) throw new Error(`B-roll hilang: ${b.file}`);
-    const st = statSync(f), key = sha([f, st.size, st.mtimeMs]);
-    if (!existsSync(out) || readJson(out, {}).key !== key) {
-      process.stdout.write(`  momen terbaik B-roll ${path.basename(f)} ... `);
-      execFileSync(PY, [MEDIA, "moments", "--src", f, "--out", out], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
-      writeFileSync(out, JSON.stringify({ key, ...readJson(out) }));
-      console.log("OK");
-    }
-  }
-  // multikamera / kamera wajah rekaman layar: geser waktu tiap kamera terhadap sumber suara (korelasi suara); disimpan di
-  // edit.json, boleh dikoreksi. Waktu kamera = waktu suara - offset.
-  if (SYNCED)
-    for (let i = 0; i < plan.sources.length; i++) {
-      if (i === AUDI) { delete plan.sources[i].offset; continue; }
-      if (LAYAR && i !== SCR && i !== FC) continue;
-      const src = plan.sources[i];
-      if (src.offset !== undefined && !has("resync")) continue;
-      if (infos[i].audio === false || infos[AUDI].audio === false) {
-        Object.assign(src, { offset: 0, syncScore: 0 });
-        console.log(`  ! src${i + 1}: ${infos[i].audio ? `src${AUDI + 1}` : "footage ini"} tanpa suara, sinkron otomatis tidak bisa: dianggap mulai bersamaan (isi "offset" manual bila perlu)`);
-        continue;
-      }
-      const r = JSON.parse(execFileSync(PY, [PODPY, "sync", "--ref", srcWav(AUDI), "--other", srcWav(i)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-      Object.assign(src, { offset: r.offset, syncScore: r.score });
-      console.log(`  sinkron src${i + 1} ke suara src${AUDI + 1}: geser ${r.offset.toFixed(3)} dtk (keyakinan ${r.score})${r.score < 0.3 ? "  ! rendah: cek apakah rekaman dari sesi yang sama, atau isi offset manual" : ""}`);
-    }
-  const allWords = plan.sources.map((_, i) => readJson(path.join(edir, `src${i + 1}.words.json`)).words.map((w) => ({ ...w, w: fix(w.w) })));
-  // kalimat: dari tanda baca Scribe, jeda > 0,6 dtk, 22 kata, atau pergantian pembicara
-  const sentences = [];
-  const major = (ws) => { const c = {}; for (const w of ws) if (w.spk) c[w.spk] = (c[w.spk] ?? 0) + (w.e - w.s); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
-  plan.sources.forEach((_, i) => {
-    const words = allWords[i];
-    let cur = [];
-    const flush = () => {
-      if (!cur.length) return;
-      sentences.push({ src: i, t: [+cur[0].s.toFixed(2), +cur.at(-1).e.toFixed(2)], text: cur.map((w) => w.w).join(" "), ...(DIAR ? { spk: major(cur) } : {}) });
-      cur = [];
-    };
-    words.forEach((w) => {
-      if (cur.length && (w.s - cur.at(-1).e > 0.6 || cur.length >= 22 || (DIAR && w.spk !== cur.at(-1).spk))) flush();
-      cur.push(w);
-      if (/[.!?]$/.test(w.w) || (/,$/.test(w.w) && cur.length >= 10)) flush();
-    });
-    flush();
-  });
-  // potongan sangat pendek (< 3 kata) digabung ke kalimat sebelumnya bila sambung (sumber & pembicara sama, jeda < 0,6 dtk)
-  for (let k = sentences.length - 1; k > 0; k--) {
-    const a = sentences[k], b = sentences[k - 1];
-    if (a.src === b.src && a.spk === b.spk && a.text.split(/\s+/).length < 3 && a.t[0] - b.t[1] < 0.6 && !/[.!?]$/.test(b.text)) {
-      b.t[1] = a.t[1];
-      b.text += " " + a.text;
-      sentences.splice(k, 1);
-    }
-  }
-  // tandai ambil ulang: kalimat (pembicara sama) yang sangat mirip dengan 1-3 kalimat sesudahnya (yang terakhir biasanya yang benar)
-  const toks = sentences.map((s) => new Set(normTokens(s.text)));
-  sentences.forEach((s, k) => {
-    s.flags = [];
-    for (let j = k + 1; j <= k + 3 && j < sentences.length; j++) {
-      if (sentences[j].spk !== s.spk) continue;
-      const a = toks[k], b = toks[j];
-      const inter = [...a].filter((x) => b.has(x)).length;
-      if (a.size >= 3 && inter / Math.min(a.size, b.size) >= 0.6) s.flags.push(`mirip kalimat berikut (ambil ulang?)`);
-    }
-    const next = sentences[k + 1];
-    if ((!next || next.src !== s.src) && !/[.!?]$/.test(s.text) && s.text.split(/\s+/).length < 4) s.flags.push("terpotong di akhir footage");
-    const fillers = s.text.split(/\s+/).filter((w) => FILLER.has(norm(w))).length;
-    if (fillers) s.flags.push(`${fillers} kata pengisi`);
-  });
-  // gabungkan dengan keputusan agent yang sudah ada (dicocokkan lewat src + waktu)
-  const old = plan.sentences ?? [];
-  plan.sentences = sentences.map((s, k) => {
-    const prev = old.find((o) => o.src === s.src && Math.abs(o.t[0] - s.t[0]) < 0.3);
-    return { id: prev?.id ?? `s${k + 1}`, src: s.src, t: s.t, text: s.text, ...(s.spk ? { spk: s.spk } : {}), ...(prev?.speaker ? { speaker: prev.speaker } : {}), flags: s.flags,
-      keep: prev?.keep ?? !s.flags.some((f) => f.startsWith("mirip") || f.startsWith("terpotong")), intent: prev?.intent ?? null, mode: prev?.mode ?? "aroll",
-      ...(prev?.punch ? { punch: prev.punch } : {}), ...(prev?.chapter ? { chapter: prev.chapter } : {}), objects: prev?.objects ?? [], why: prev?.why ?? "" };
-  });
-  // pembicara: daftar (nama diisi agent dari konteks/brief) + tampilan kamera otomatis
-  const analysisArr = plan.sources.map((_, i) => readJson(path.join(edir, `src${i + 1}.analysis.json`)));
-  const talk = {};
-  if (DIAR) {
-    for (const ws of allWords) for (const w of ws) if (w.spk) talk[w.spk] = (talk[w.spk] ?? 0) + (w.e - w.s);
-    const found = Object.keys(talk).sort();
-    const have = new Map(plan.speakers.map((x) => [x.id, x]));
-    for (const id of found) if (!have.has(id)) have.set(id, { id, name: "", title: "" });
-    plan.speakers = [...have.values()].sort((a, b) => a.id.localeCompare(b.id));
-    if (found.length !== NSPK) console.log(`  ! terdeteksi ${found.length} pembicara (${found.join(", ")}), rencana ${NSPK}: periksa konteks.md`);
-    assignViews(analysisArr, allWords);
-  }
-  writeFileSync(planFile, JSON.stringify(plan, null, 2) + "\n");
-  // ringkasan konteks untuk agent
-  const lines = [`# Konteks footage: ${name}`, "", `Style: **${plan.style}** · ${plan.sources.length} footage${DIAR ? ` · ${plan.speakers.length} pembicara` : ""}${MC ? ` · multikamera, suara dari src${AUD + 1}` : ""}`, ""];
-  infos.forEach((inf, i) => {
-    const a = analysisArr[i];
-    const c = a.color, au = a.audio ?? {};
-    lines.push(`## src${i + 1}: ${inf.file}`,
-      `- ${inf.srcW}x${inf.srcH}${inf.vertical ? (V916 ? " vertikal" : ` sebentuk ${CV.format}`) : ` -> perlu dipotong ke ${CV.format} mengikuti wajah`} · ${inf.duration.toFixed(1)} dtk${inf.range ? ` (rentang ${inf.range[0]}-${inf.range[1]} dtk dari proyek induk)` : ""}${inf.hdr ? ` · HDR (${inf.hdrHow})` : ""}`,
-      `- wajah terdeteksi ${Math.round(a.faceRate * 100)}% sampel${a.faceRate < 0.5 ? " (rendah: PiP/anotasi wajah dinonaktifkan otomatis)" : ""}`,
-      ...(a.seats ? [`- posisi orang di frame: ${a.seats.length ? a.seats.map((x, j) => `kursi ${j + 1} (x ${Math.round(x.cx * 100)}%, wajah tampak ${Math.round(x.rate * 100)}%)`).join(" · ") : "tidak ada wajah terdeteksi"}`] : []),
-      ...(MC ? [i === AUD ? "- sumber suara & transkrip (waktu acuan)" : `- kamera tambahan: geser ${plan.sources[i].offset?.toFixed(3)} dtk terhadap src${AUD + 1} (keyakinan ${plan.sources[i].syncScore ?? "manual"})`] : []),
-      `- cahaya: luma p1 ${c.lumaP1} · p50 ${c.lumaP50} · p99 ${c.lumaP99} · saturasi ${c.sat} · putih Lab ${JSON.stringify(c.whiteLab)} · kulit [L, chroma, hue] ${JSON.stringify(c.skin)}`,
-      `- suara: noise floor ${au.noiseFloorDb} dBFS, bicara ${au.speechDb} dBFS${au.noiseFloorDb > -50 ? " (berisik: pembersih noise aktif)" : ""}`,
-      `- lembar kontak: edit/kontak-src${i + 1}.jpg`);
-    if (i === SCR) {
-      const act = readJson(path.join(edir, `src${i + 1}.activity.json`));
-      const spans = [];
-      act.cells.forEach((c, k) => {
-        const on = c === "F" || c.length > 0, t = k / act.fps, last = spans.at(-1);
-        if (on && last && t - last[1] <= 1.5) last[1] = t + 1 / act.fps;
-        else if (on) spans.push([t, t + 1 / act.fps]);
-      });
-      lines.push(`- rekaman layar ${inf.w}x${inf.h}: layar berubah di ${spans.length ? spans.slice(0, 40).map(([a, b]) => `${a.toFixed(1)}-${b.toFixed(1)}`).join(", ") : "(tidak ada)"} dtk${spans.length > 40 ? " ..." : ""}`);
-    }
-    if (i === FC) lines.push(`- kamera wajah: tampil di pojok, geser ${plan.sources[i].offset?.toFixed(3) ?? 0} dtk terhadap suara src${AUDI + 1}`);
-    if (MONTASE) {
-      const m = readJson(path.join(edir, `src${i + 1}.moments.json`));
-      lines.push(`- momen terbaik (tajam, stabil, bergerak): ${topWindows(m, inf.duration).map((w) => `${w.a.toFixed(1)}-${w.b.toFixed(1)} (${w.score})`).join(", ") || "tidak ada yang menonjol"}`);
-    }
-    lines.push("");
-  });
-  if ((plan.broll ?? []).length) {
-    lines.push("## B-roll", "", "Pakai sebagai objek `clip` di kalimat: `{\"type\": \"clip\", \"file\": \"<file>\", \"from\": <detik>, \"at\": \"kata\", \"fit\": \"full\"}` (sisipan B-roll menutup A-roll, suara tetap).", "");
-    plan.broll.forEach((b, k) => {
-      const f = path.join(paths.dir, b.file), m = readJson(path.join(edir, `broll${k + 1}.moments.json`));
-      lines.push(`- \`${b.file}\` · ${m.dur.toFixed(1)} dtk · momen terbaik: ${topWindows(m, m.dur).map((w) => `from ${w.a.toFixed(1)} (${w.score})`).join(", ") || "-"}`);
-    });
-    lines.push("");
-  }
-  if (LAYAR) lines.push("## Rekaman layar", "",
-    `- Zoom otomatis ke bagian layar yang berubah di tiap kalimat; koreksi per kalimat: \`"zoom": [x, y, w, h]\` (0-1 bingkai layar) atau \`"zoom": "penuh"\`.`,
-    `- Jeda antar-kalimat saat layar berubah (loading, ketikan panjang): ${(plan.idle ?? SC.idle?.mode ?? "cepat") === "cepat" ? "dipercepat dengan label" : plan.idle === "utuh" ? "dibiarkan utuh" : "dibuang"} (edit.json \`"idle"\`: cepat | buang | utuh; per kalimat \`"after"\`).`,
-    ...(VO ? ["- Voice over AI: tiap scene naskah mendapat rentang layar otomatis (berurutan, bagian yang aktif); koreksi per kalimat dengan `\"screen\": [detikAwal, detikAkhir]` setelah npm run voice."] : []), "");
-  if (MONTASE) lines.push("## Montase", "",
-    `- ${MUSIK ? "Potongan mengikuti ketukan musik" : "Potongan 1,5-3 dtk per kalimat voice over"}; klip & momen dipilih otomatis lalu disimpan di edit.json \`montage.shots\` (src, from). Koreksi: ubah src/from lalu set \`"auto": false\`. Urutan klip: \`"order"\` = \`urut\` (kronologis, bawaan ${MT.order ?? "urut"}) atau \`selang\` (bergiliran antar-klip).`,
-    MUSIK ? `- Musik: ${plan.music?.file ? `file pengguna ${plan.music.file}` : "npm run music -- <nama> --sec=<detik> --prompt=... --yes (ElevenLabs), atau tanpa itu musik sintetis"}; durasi target \`duration\` (bawaan ${MT.durationSec ?? 30} dtk). Judul opsional: \`"titles": [{"t": [a, b], "text": "..."}]\`.` : "- Batasi klip per kalimat: `\"clips\": [nomor footage]`.", "");
-  if (DIAR) {
-    lines.push(`## Pembicara`, "", "Isi `name` (+ `title`, mis. jabatan) di edit.json `speakers` dari brief/perkenalan di transkrip; nama tampil sebagai lower-third saat orang itu pertama kali muncul.",
-      "Tampilan: kamera dekat (`cam`: nomor footage) > kursi di rekaman lebar (`seat`: nomor kursi, `wide`: nomor footage) > `box` [x, y, w, h] 0-1 manual. Kolom otomatis di bawah boleh ditimpa; koreksi pembicara satu kalimat dengan `\"speaker\": \"B\"`.", "",
-      "| id | nama | bicara | kamera dekat (skor) | kursi rekaman lebar (skor) |", "|---|---|---|---|---|");
-    for (const sp of plan.speakers) {
-      const au = sp.auto ?? {};
-      lines.push(`| ${sp.id} | ${sp.name || "(isi)"} | ${Math.round(talk[sp.id] ?? 0)} dtk | ${au.cam ? `src${au.cam} (${au.skor.cam})` : "-"} | ${au.seat ? `src${au.wide} kursi ${au.seat} (${au.skor.seat})` : "-"} |`);
-    }
-    if (plan.speakers.every((sp) => !sp.auto?.cam && !sp.auto?.seat)) lines.push("", "Tidak ada pasangan wajah-pembicara yang yakin (wajah tidak terdeteksi atau mulut tertutup): isi `cam`/`seat`/`box` manual dari lembar kontak.");
-    lines.push("");
-  }
-  lines.push("## Kalimat", "", `| id | src | waktu |${DIAR ? " pembicara |" : ""} teks | tanda |`, `|---|---|---|${DIAR ? "---|" : ""}---|---|`);
-  for (const s of plan.sentences) lines.push(`| ${s.id} | ${s.src + 1} | ${s.t[0].toFixed(1)}-${s.t[1].toFixed(1)} |${DIAR ? ` ${s.speaker ?? s.spk ?? "-"} |` : ""} ${s.text.replace(/\|/g, "/")} | ${s.flags.join("; ")} |`);
-  writeFileSync(path.join(pdir, "konteks.md"), lines.join("\n") + "\n");
-  const nextTip = VO ? `Tulis Projects/${name}/script.md (satu ## per langkah/kalimat), npm run voice -- ${name}, lalu: npm run edit -- ${name} --draft (kalimat v1.. + rentang layar otomatis "screenAuto" terisi di edit.json; koreksi "screen"/"zoom" bila perlu, lalu render)`
-    : MUSIK ? `Lalu: npm run edit -- ${name} --draft (momen dipilih otomatis; periksa preview/board.png)`
-    : `Isi keputusan per kalimat${DIAR ? " + nama pembicara" : ""} di edit.json, lalu: npm run edit -- ${name} --draft`;
-  console.log(`\nKonteks: ${path.relative(ROOT, path.join(pdir, "konteks.md"))} (${VO || MUSIK ? `${plan.sources.length} footage` : `${plan.sentences.length} kalimat`}${DIAR ? `, ${plan.speakers.length} pembicara` : ""}). ${nextTip}`);
-};
+const src = sumber({ R, paths, edir });
+const { srcInfo, srcNorm, srcWav } = src;
+const tr = transkrip(R);
+const { FILLER, norm, fix } = tr;
 
 if (has("analyze") && has("estimate")) {
-  // perkiraan kuota Speech to Text sebelum analisis (gratis): menit audio yang akan dikirim ke ElevenLabs
-  let total = 0;
-  plan.sources.forEach((src, i) => {
-    const f = path.join(paths.dir, src.file);
-    const side = f.replace(/\.[^./]+$/, ".words.json");
-    const cached = existsSync(path.join(edir, `src${i + 1}.words.json`));
-    const how = MC && i !== AUD ? "kamera tambahan (suara dari footage audio)" : src.from ? `dari proyek ${src.from.project}` : existsSync(side) ? "file transkrip sidecar" : cached ? "sudah ada (cache; dikirim ulang hanya bila footage/jumlah pembicara berubah)" : null;
-    const d = src.range ? src.range[1] - src.range[0] : existsSync(f) ? duration(f) : 0;
-    if (!how) total += d;
-    console.log(`  src${i + 1} ${path.basename(src.file)} · ${(d / 60).toFixed(1)} mnt · ${how ?? `Speech to Text ElevenLabs${DIAR ? ` + ${NSPK} pembicara` : ""}`}`);
-  });
-  console.log(`\nPerkiraan Speech to Text: ${(total / 60).toFixed(1)} menit audio (kuota STT ElevenLabs dihitung per durasi; sisa paket: npm run akun).`);
+  estimate({ ...R, paths, edir });
   process.exit(0);
 }
 if (has("analyze")) {
-  await analyze();
+  await analyze({ ...R, ...src, ...tr, name, paths, planFile, edir, pdir, has });
   process.exit(0);
 }
 

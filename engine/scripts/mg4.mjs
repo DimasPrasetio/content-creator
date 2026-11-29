@@ -12,18 +12,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, archiveResult, brandProfile, draftTiming, encodeFor, findLogo, mg4Skill, parseScript, readJson, resolveName, run, x264Args } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, archiveResult, brandProfile, draftTiming, encodeFor, findLogo, mg4Skill, parseScript, readJson, resolveName, run, x264Args } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const only = args.find((a) => a.startsWith("--only="))?.slice(7);
-const finishOnly = args.includes("--finish");
+const { pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
+const only = opt("only");
+const finishOnly = flag("finish");
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const SKILL = mg4Skill();
 if (!SKILL) throw new Error("Skill motion-graphics-v4 (Anthropic) tidak ditemukan di komputer ini, jadi jalur B tidak tersedia. Pasang skill itu (mis. ke ~/.claude/skills/motion-graphics-v4) atau set MG4_SKILL, atau pakai jalur A/C.");
 const S = (f) => path.join(SKILL, "scripts", f);
 const FPS = 30;
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const paths = P(name);
 const scriptMeta = existsSync(paths.script) ? parseScript(readFileSync(paths.script, "utf8")).meta : {};
 // logo brand: nama file dicari di Brands/<profil>/logo/ lalu Engine/public/brand/ (path absolut untuk brand_png.py)
@@ -36,7 +35,7 @@ const withLogos = (b) => {
 // --- Contoh frame gaya (draft): dari NASKAH saja, tanpa suara, tanpa kredit ElevenLabs ---
 //   npm run mg4 -- <nama> --draft --style=kinetic-type,clay-pop [--scenes=1,2] [--palette='{"accent":"#FF5A1F"}'] [--brand='{"left":"X"}']
 //   -> Projects/<nama>/preview/draft/gaya-<style>.png (frame scene terpilih berdampingan, brand pojok ikut ditempel)
-if (args.includes("--draft")) {
+if (flag("draft")) {
   const md = readJson(paths.storyboard, {});
   const t = draftTiming(name);
   const pick = (opt("scenes") ?? "1,2").split(",").map((x) => parseInt(x) - 1).filter((i) => t.scenes[i]);

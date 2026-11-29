@@ -19,7 +19,8 @@ Brands/_selera.md  riwayat brand, suara, pelafalan, isi yang disukai/ditolak (se
 ## Perintah
 
 ```bash
-npm run brand -- new <slug> --name="Nama" --left="TEKS KIRI" --voice=<voice> [--style=<style>]   # buat profil
+npm run brand -- new <slug> --style=<style> --name="Nama" --left="TEKS KIRI" --voice=<voice> [--warna=brand|style]   # buat profil
+npm run brand -- style <slug> [<style>] [--warna=brand|style]   # lihat / ganti style aktif brand (video berikutnya ikut)
 npm run brand -- list
 npm run brand -- pack <slug> [--scenes=<file>.tsx]    # paket untuk anggota tim (tanpa key/token/video)
 npm run brand -- unpack <file>.brand.tar.gz           # pasang paket dari anggota tim
@@ -43,11 +44,23 @@ npm run brand -- unpack <file>.brand.tar.gz           # pasang paket dari anggot
 
 - `voice` menimpa `config.json` → `elevenlabs` untuk video ber-profil ini. Naskah yang memakai voice lain
   diberi peringatan saat `npm run voice`.
-- `brand` dan `style` hanya **rekomendasi** untuk agent content-creator; brand pojok tetap ditanyakan setiap video, dan
-  brand boleh memakai style lain. Profil lama dengan `visual.style` tetap dibaca bila namanya cocok dengan alias style.
+- `style` = **satu style aktif** brand (satu style boleh dipakai banyak brand). Semua video baru brand ini memakai style
+  itu; ganti lewat `npm run brand -- style`, video lama tidak ikut berubah. `warna` (opsional) = `brand` (palet brand) atau
+  `style` (palet style); kosong = bawaan style. Brand pojok tetap ditanyakan setiap video.
 - `tiktok` (opsional): pengaturan unggah `npm run tiktok` untuk brand ini. `akun` = pengaman: unggahan dibatalkan bila
   browser ternyata login sebagai akun lain. Login TikTok-nya sendiri tidak disimpan di sini (dan tidak ikut `brand pack`),
   melainkan di `~/.config/content-creator/tiktok/<slug>/` lewat `npm run tiktok -- login <slug>`.
   `comment` = izinkan komentar; `duet`/`stitch` kini digabung TikTok menjadi "Reuse of content" (aktif bila salah
   satunya `true`; tidak tersedia untuk video > 60 detik).
+- `instagram` (opsional): pengaturan unggah `npm run instagram` (Reels). `akun` = pengaman (unggah dibatalkan bila sesi
+  login sebagai akun lain); `feed: false` = Reels tidak tampil di grid profil. Loginnya di
+  `~/.config/content-creator/instagram/<slug>/` lewat `npm run instagram -- login <slug> --cookies=<file>`.
+- `youtube` (opsional): pengaturan unggah `npm run youtube` (Shorts, API resmi). `akun` = pengaman (@handle kanal;
+  unggah dibatalkan bila token milik kanal lain); `privasi` = `public`/`unlisted`/`private` (bawaan public);
+  `kategori` = ID kategori YouTube (bawaan 27 Education; 28 Science & Technology, 22 People & Blogs). Loginnya di
+  `~/.config/content-creator/youtube/<slug>/` lewat `npm run youtube -- login <slug> --klien=<client_secret.json>`.
+- `jadwal` (opsional, di dalam `tiktok`, `instagram`, dan/atau `youtube`): jadwal posting brand ini, jam WIB, mis.
+  `"tiktok": {"akun": "@handle", "jadwal": {"slot": ["07:00", "12:00", "19:00"]}}` (banyak slot = video per hari).
+  Tiap brand dan tiap platform boleh berbeda. `npm run tiktok|instagram|youtube -- <nama> --jadwal=berikutnya` memakai slot
+  kosong berikutnya; `npm run jadwal` menampilkan semuanya. **Tanpa `jadwal` = bawaan unggah langsung** (`--sekarang`).
 - Agent memperbarui `catatan` setelah video disetujui (apa yang disukai/ditolak pengguna).

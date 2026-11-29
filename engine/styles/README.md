@@ -6,21 +6,21 @@ style dikelola dengan `npm run style -- list|show|new|save|selera`. Style mengun
 diputuskan agent dari **konteks** tiap video.
 
 ```
-npm run edit -- <nama> --new --style=ngobrol --input=/path/a.mov[,b.mp4] [--format=16:9]   # proyek + salin footage
+npm run edit -- <nama> --new --jenis=ngobrol --input=/path/a.mov[,b.mp4] [--format=16:9]   # proyek + salin footage
 npm run edit -- <nama> --analyze     # normalisasi, transkrip per kata, wajah/gerak/cahaya/noise -> edit/konteks.md
 #   (agent: baca edit/konteks.md + edit/kontak-srcN.jpg, isi keputusan per kalimat di Projects/<nama>/edit.json)
 npm run edit -- <nama> --draft       # validasi -> potong + grading terkalibrasi + suara -> preview tiap kalimat + cek
 npm run edit -- <nama>               # ... + render akhir + QA (+ posting bila caption.md ada)
 npm run edit -- <nama> --from=cut|sound|preview|render
 # podcast / wawancara 2-4 orang (style siniar, 16:9):
-npm run edit -- <nama> --new --style=siniar --speakers=2 --input=lebar.mp4[,kamA.mp4,kamB.mp4] [--multicam --audio-src=1]
+npm run edit -- <nama> --new --jenis=siniar --speakers=2 --input=lebar.mp4[,kamA.mp4,kamB.mp4] [--multicam --audio-src=1]
 npm run edit -- <nama> --analyze --estimate   # perkiraan menit Speech to Text (gratis), lalu --analyze
 # rekaman layar / tutorial (style layar, 16:9; v0.10):
-npm run edit -- <nama> --new --style=layar --input=layar.mp4[,wajah.mp4 --facecam=2] [--idle=cepat|buang|utuh] [--narasi=ai]
+npm run edit -- <nama> --new --jenis=layar --input=layar.mp4[,wajah.mp4 --facecam=2] [--idle=cepat|buang|utuh] [--narasi=ai]
 # vlog / montase (style kilas, 9:16; v0.10):
-npm run edit -- <nama> --new --style=kilas --input=a.mp4,b.mov,c.mp4 [--music=lagu.mp3] [--duration=30] [--narasi=ai]
+npm run edit -- <nama> --new --jenis=kilas --input=a.mp4,b.mov,c.mp4 [--music=lagu.mp3] [--duration=30] [--narasi=ai]
 # vlog bicara + B-roll + musik latar (style edit apa pun):
-npm run edit -- <nama> --new --style=ngobrol --input=bicara.mp4 --broll=b1.mp4,b2.mov [--music=lagu.mp3]
+npm run edit -- <nama> --new --jenis=ngobrol --input=bicara.mp4 --broll=b1.mp4,b2.mov [--music=lagu.mp3]
 # edit film "cinema story" (style sinema, 9:16; v0.12) — perintah sendiri, rincian styles/sinema/STYLE.md:
 npm run sinema -- --new --film=film.mkv --judul="Judul" --genre=animasi --musik=lagu.mp3 [--srt=film.srt]
 npm run sinema -- <nama> --analyze | --sheet=a-b:1 | --transkrip [--estimate|--ukur] | --storyboard | --audisi --voices=A,B

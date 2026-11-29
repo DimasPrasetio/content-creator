@@ -1,14 +1,14 @@
 // Status akun & layanan luar + langkah berikutnya, untuk pengguna yang baru memasang content-creator.
 //
-//   npm run akun            ringkasan: ElevenLabs (wajib), Higgsfield, Google Drive, TikTok, skill motion-graphics-v4, whisper (opsional)
+//   npm run akun            ringkasan: ElevenLabs (wajib), Higgsfield, Google Drive, TikTok, Instagram, YouTube, skill motion-graphics-v4, whisper (opsional)
 //   npm run akun -- --json  sama, dalam JSON (dibaca skill setup untuk memandu satu per satu)
 //
 // Tidak pernah mencetak key/token. Login selalu dilakukan pengguna sendiri (perintah di kolom "langkah").
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, ROOT, config, mg4Skill, run, whisperReady } from "./lib.mjs";
+import { cli, ENGINE, ROOT, config, mg4Skill, run, whisperReady } from "./lib.mjs";
 
-const asJson = process.argv.includes("--json");
+const asJson = cli().flag("json");
 const cfg = config();
 const env = `. ~/.config/content-creator/env.sh && `;
 const q = (s) => `"${s}"`;
@@ -94,6 +94,43 @@ const add = (o) => items.push(o);
     else if (!on.length) add({ ...it, status: "opsional", info: "belum ada brand yang login", langkah: [`cd ${q(ENGINE)} && npm run tiktok -- login <brand>   (Anda login sendiri di jendela browser; QR dari aplikasi TikTok paling mudah)`] });
     else add({ ...it, status: stale.length ? "perlu" : "siap", info: `login: ${on.map((b) => `${b.brand}${b.akun ? ` (${b.akun})` : ""}`).join(", ")}${stale.length ? `; perlu login ulang: ${stale.map((b) => b.brand).join(", ")}` : ""}`,
       ...(stale.length ? { langkah: stale.map((b) => `cd ${q(ENGINE)} && npm run tiktok -- login ${b.brand}`) } : {}) });
+  } catch (e) {
+    add({ ...it, status: "opsional", info: e.message });
+  }
+}
+
+// 4b) Instagram Reels (opsional, unggah hasil yang disetujui; login per brand lewat cookies.txt dari browser pengguna)
+{
+  const it = { id: "instagram", nama: "Instagram Reels (unggah, opsional)", wajib: false };
+  try {
+    const { instagramStatus } = await import("./instagram.mjs");
+    const st = instagramStatus();
+    const on = st.brands.filter((b) => b.status === "login" || b.status === "segera kedaluwarsa");
+    const stale = st.brands.filter((b) => ["kedaluwarsa", "segera kedaluwarsa", "perlu login ulang"].includes(b.status));
+    const cmd = (b) => `cd ${q(ENGINE)} && npm run instagram -- login ${b} --cookies=<cookies.txt>   (ekspor dari Chrome yang login instagram.com)`;
+    if (!st.lib) add({ ...it, status: "perlu", info: "instagrapi belum terpasang", langkah: ["jalankan ulang /content-creator:setup"] });
+    else if (!on.length) add({ ...it, status: "opsional", info: "belum ada brand yang login", langkah: [cmd("<brand>")] });
+    else add({ ...it, status: stale.length ? "perlu" : "siap", info: `login: ${on.map((b) => `${b.brand}${b.akun ? ` (${b.akun})` : ""}`).join(", ")}${stale.length ? `; perlu login ulang: ${stale.map((b) => b.brand).join(", ")}` : ""}`,
+      ...(stale.length ? { langkah: stale.map((b) => cmd(b.brand)) } : {}) });
+  } catch (e) {
+    add({ ...it, status: "opsional", info: e.message });
+  }
+}
+
+// 4c) YouTube (opsional, unggah lewat YouTube Data API v3 resmi; login OAuth per brand oleh pengguna sendiri)
+{
+  const it = { id: "youtube", nama: "YouTube Shorts/video (unggah, opsional)", wajib: false };
+  try {
+    const { youtubeStatus } = await import("./youtube.mjs");
+    const st = youtubeStatus();
+    const on = st.brands.filter((b) => b.status === "login");
+    const stale = st.brands.filter((b) => b.status === "perlu login ulang");
+    const cmd = (b) => `cd ${q(ENGINE)} && npm run youtube -- login ${b}${st.klien ? "" : " --klien=<client_secret.json>"}   (Anda login sendiri di browser)`;
+    const klien = "Google Cloud Console: buat proyek → aktifkan YouTube Data API v3 → OAuth consent screen (External, lalu Publish app supaya token tidak habis 7 hari) → Credentials → OAuth client ID jenis Desktop app → unduh JSON";
+    if (!st.lib) add({ ...it, status: "perlu", info: "google-api-python-client belum terpasang", langkah: ["jalankan ulang /content-creator:setup"] });
+    else if (!on.length) add({ ...it, status: "opsional", info: "belum ada brand yang login", langkah: [...(st.klien ? [] : [klien]), cmd("<brand>")] });
+    else add({ ...it, status: stale.length ? "perlu" : "siap", info: `login: ${on.map((b) => `${b.brand}${b.akun ? ` (${b.akun})` : ""}`).join(", ")}${stale.length ? `; perlu login ulang: ${stale.map((b) => b.brand).join(", ")}` : ""}`,
+      ...(stale.length ? { langkah: stale.map((b) => cmd(b.brand)) } : {}) });
   } catch (e) {
     add({ ...it, status: "opsional", info: e.message });
   }

@@ -15,12 +15,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, FORMATS, P, ROOT, canvasOf, encodeFor, findLogo, parseScript, readJson, resolveName, run, x264Args } from "./lib.mjs";
+import { cli, ENGINE, FORMATS, P, ROOT, canvasOf, encodeFor, findLogo, parseScript, readJson, resolveName, run, x264Args } from "./lib.mjs";
 import { readFileSync } from "node:fs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 if (!existsSync(paths.result)) throw new Error(`Video belum ada: ${path.relative(ROOT, paths.result)}`);
 const PY = path.join(ENGINE, ".venv", "bin", "python");

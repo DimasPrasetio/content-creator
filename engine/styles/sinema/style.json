@@ -60,6 +60,10 @@
     "gapAfterSec": 0.25
   },
   "audio": {
+    "_cut": "Sambungan audio film antar-shot: crossfade equal-power (dtk, berpusat di potongan), perpindahan volume antar-babak, dan perata lompatan level (ratio 0.5 = selisih dB jadi setengah, maks maxDb). filmLeveler:false mematikan.",
+    "cutCrossfadeSec": 0.12,
+    "cutGainRampSec": 0.35,
+    "filmLeveler": { "ratio": 0.5, "maxDb": 6 },
     "dialogLufs": -16,
     "musicUnderDialog": 0.12,
     "musicUnderAction": 0.55,
@@ -68,9 +72,17 @@
     "targetLufs": -14
   },
   "fx": {
+    "_sliverGuard": "Potongan asli film yang jatuh < edgeSec dari tepi shot aksi/montase (frame nyasar) -> sumber shot digeser paling sedikit (maks per babak). Dialog tidak digeser. Per shot \"lock\": true, per video \"sliverGuard\": false.",
+    "sliverGuard": { "edgeSec": 0.35, "maxShiftSec": { "aksi": 1, "montase": 1.5 }, "cutPenaltySec": 0.5, "marginSec": 0.05, "thr": 0.25 },
     "punchIn": 1.08,
     "flashFrames": 2,
     "whipSec": 0.25,
-    "ending": { "whipSec": 0.3, "flashSec": 0.15, "fadeSec": 0.6 }
+    "ending": { "whipSec": 0.3, "flashSec": 0.15, "fadeSec": 0.6 },
+    "outro": {
+      "_doc": "Setelah lingkaran memudar: layar hitam penuh, nama brand (watermark profil, atau text) muncul sinematik (tracking menyempit, blur ke tajam, garis tipis, kilau), musik lagu terus lalu memudar musicFadeSec. Matikan per video dengan \"outro\": false di sinema.json.",
+      "sec": 3.4,
+      "musicLevel": 0.9,
+      "musicFadeSec": 1.4
+    }
   }
 }

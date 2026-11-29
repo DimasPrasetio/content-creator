@@ -2,18 +2,19 @@
 
 Plugin Claude Code untuk membuat **video dari ide sampai MP4 siap upload**: Reels/TikTok 9:16, feed 4:5/1:1, dan YouTube 16:9 pendek maupun panjang (2-20 menit):
 wawancara penyamaan persepsi → contoh frame gaya dari naskah Anda sendiri → audisi suara → naskah disetujui → voice over
-ElevenLabs yang konsisten → visual sinkron per kata → sound effect → render → QA otomatis → thumbnail + caption → Google Drive → TikTok (opsional).
+ElevenLabs yang konsisten → visual sinkron per kata → sound effect → render → QA otomatis → thumbnail + caption → Google Drive → TikTok / Instagram Reels / YouTube (opsional).
 
 *A Claude Code plugin that turns an idea into a finished video (9:16 TikTok/Reels, 4:5, 1:1, or 16:9 YouTube up to ~20 min): interview, script, ElevenLabs
-voice-over, word-synced motion graphics, SFX, render, automatic QA, thumbnail + caption, Google Drive upload, and optional TikTok upload.
+voice-over, word-synced motion graphics, SFX, render, automatic QA, thumbnail + caption, Google Drive upload, and optional TikTok / Instagram / YouTube upload.
 Docs and prompts are in Indonesian.*
 
 ## Fitur
 - **Style bernama, lepas dari brand**: rasa video (tata letak, huruf, peran warna, gerak, subtitle, musik, color
   grading) disimpan sebagai style dengan nama yang mudah diingat (bawaan **Komik** dan **Ngobrol**; buat sendiri dari
-  video referensi, video yang sudah jadi, obrolan + contoh frame, atau moodboard). Brand hanya identitas (logo,
-  watermark, warna brand, CTA, penutup) + suara, dan boleh memakai style mana pun dengan warna brand atau warna style
-  (`npm run style`, [template/Styles/README.md](template/Styles/README.md)). Arah berikutnya: [docs/ROADMAP.md](docs/ROADMAP.md).
+  video referensi, video yang sudah jadi, obrolan + contoh frame, atau moodboard). Brand = identitas (logo,
+  watermark, warna brand, CTA, penutup) + suara + **satu style aktif**; satu style boleh dipakai banyak brand. Ganti
+  style brand dengan `npm run brand -- style <brand> <style> [--warna=brand|style]` (berlaku untuk video berikutnya;
+  tidak ada style per video). Skema pengaturan: [docs/SKEMA.md](docs/SKEMA.md) (`npm run style`, [template/Styles/README.md](template/Styles/README.md)). Arah berikutnya: [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Edit footage yang sudah ada, berbasis style** (bukan brand): rekaman talking-head (vertikal/horizontal, termasuk HDR
   iPhone) → potong rapat per kata, grading dikalibrasi ke target style, suara dibersihkan, panel motion graphic & objek
   yang ditempatkan sadar wajah, subtitle per kata. Agent memutuskan isi visual dari konteks tiap kalimat. Style bawaan
@@ -53,6 +54,14 @@ Docs and prompts are in Indonesian.*
   atau dijadwalkan, sampul = thumbnail, label konten AI otomatis). Login sekali per brand oleh Anda sendiri di jendela
   browser. Memakai [tiktok-uploader](https://github.com/wkaisertexas/tiktok-uploader) (robot browser, **tidak resmi**:
   bisa berhenti bekerja saat TikTok mengubah tampilan, dan akun bisa dibatasi TikTok).
+- **Unggah Instagram Reels (opsional)**: `npm run instagram` mengunggah video yang disetujui ke akun Instagram brand-nya
+  (tayang sekarang, atau antrean jadwal lokal yang dijalankan penjadwal launchd tiap 5 menit; sampul = thumbnail). Login per
+  brand dengan `cookies.txt` dari browser Anda (tanpa sandi). Memakai [instagrapi](https://github.com/subzeroid/instagrapi)
+  (API privat aplikasi Instagram, **tidak resmi**: bisa berhenti bekerja atau akun diminta verifikasi).
+- **Unggah YouTube Shorts (opsional)**: `npm run youtube` mengunggah video yang disetujui ke kanal YouTube brand-nya lewat
+  **YouTube Data API v3 resmi** (vertikal ≤ 3 menit = Shorts, selain itu video biasa). Tayang sekarang atau terjadwal
+  memakai jadwal bawaan YouTube (`publishAt`, Mac tidak perlu menyala). Login OAuth per brand di browser Anda sendiri
+  dengan OAuth client "Desktop app" dari proyek Google Cloud Anda; label konten AI dipasang otomatis.
 - **Aset AI Higgsfield (opsional)**: gambar & klip B-roll dari model Higgsfield (Seedance, GPT Image, ...) lewat CLI resmi
   yang dipasang setup (`npm run gen`): perkiraan kredit gratis, batas kredit per proyek, cache, manifest. Dipakai sebagai
   klip cutaway di edit footage, aset jalur C, dan latar thumbnail. MCP Higgsfield untuk Claude Code opsional
@@ -64,7 +73,7 @@ Docs and prompts are in Indonesian.*
 - **Semua komponen pendukung dipasang otomatis oleh setup**: Node.js, ffmpeg, uv + Python 3.12, rclone, paket npm/Python,
   Chromium, library sistem Chromium (Linux), CLI Higgsfield. Tidak ada model besar yang wajib diunduh.
 - Yang Anda siapkan sendiri hanya **akun**: ElevenLabs (wajib; voice Voice Library butuh paket berbayar), Google
-  Drive (opsional), TikTok per brand (opsional), Higgsfield (opsional, paket berbayar untuk aset AI), dan skill Anthropic `motion-graphics-v4`
+  Drive (opsional), TikTok / Instagram / YouTube per brand (opsional), Higgsfield (opsional, paket berbayar untuk aset AI), dan skill Anthropic `motion-graphics-v4`
   (opsional, jalur B).
 
 Panduan lengkap, termasuk pola tim: **[docs/SETUP.md](docs/SETUP.md)** · Windows (WSL2): **[docs/WINDOWS.md](docs/WINDOWS.md)** ·
@@ -91,7 +100,10 @@ Agent menanyakan hal yang perlu (tujuan, penonton, hook, CTA, rasa visual, rasa 
 frame + audisi suara, meminta persetujuan naskah sebelum memakai kredit, lalu memproduksi sampai `Result/<brand>/<nama>/`.
 
 Perintah mesin (dari `<workspace>/Engine`): `npm run check`, `voice`, `render`, `mg4`, `html`, `edit`, `sound`, `qa`, `posting`, `thumbnail`, `compress`,
-`export`, `drive`, `tiktok`, `voices`, `brand`, `selftest`. Rincian: [engine/README.md](engine/README.md).
+`export`, `drive`, `tiktok`, `instagram`, `youtube`, `jadwal`, `voices`, `brand`, `selftest`. Rincian: [engine/README.md](engine/README.md).
+
+Pemeriksaan sebelum push (pengembang plugin): `bin/ci-lokal.sh` menjalankan langkah CI di salinan bersih commit
+terakhir; `bin/ci-lokal.sh --pasang-hook` membuatnya jalan otomatis setiap `git push` (push batal bila gagal).
 
 ## Struktur
 ```

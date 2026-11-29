@@ -3,3 +3,10 @@ node_modules
 work
 .DS_Store
 config.local.json
+__pycache__/
+*.pyc
+# rahasia login yang tidak boleh ikut ter-commit (cookies ekspor browser, OAuth client, env)
+cookies*.txt
+client_secret*.json
+.env
+*.log

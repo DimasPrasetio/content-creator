@@ -17,80 +17,27 @@
 //                                         audisi narator dengan kalimat narasi (kredit ±karakter × voice)
 //   npm run sinema -- <nama> [--suara-uji] narasi (ElevenLabs; --suara-uji = suara macOS gratis untuk uji) -> potong -> audio
 //                                         -> render -> Result/<brand>/<nama>/ (+ posting bila posting/caption.md ada)
+// Modul: sinema/alat.mjs (alat kecil: waktu, hash, token, parse SRT) · sinema/baru.mjs (--new) · sinema_tools.py (analisis film).
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DIRS, ENGINE, LOCAL_CONFIG, NAME_RE, P, ROOT, archiveResult, brandProfile, config, duration, encodeFor, loadStyle, readJson, resolveName, run } from "./lib.mjs";
+import { cli, ENGINE, LOCAL_CONFIG, P, archiveResult, brandProfile, config, duration, encodeFor, loadStyle, readJson, resolveName, run } from "./lib.mjs";
+import { FPS, PY, clean, hash, hms, normTok, parseSrt, py, rel, say, spread, toSec } from "./sinema/alat.mjs";
+import { proyekBaru } from "./sinema/baru.mjs";
 
-const args = process.argv.slice(2);
-const has = (k) => args.includes(`--${k}`);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const PY = path.join(ENGINE, ".venv", "bin", "python");
-const TOOLS = path.join(ENGINE, "scripts", "sinema_tools.py");
-const FPS = 30;
-const rel = (f) => path.relative(ROOT, f);
-const say = (m) => console.log(`\n▶ ${m}`);
+const { pos, opt, has } = cli();
 let warns = 0;
 const warn = (m) => (warns++, console.log(`  ! ${m}`));
-const hms = (t) => `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${(t % 60).toFixed(1).padStart(4, "0")}`;
-const hash = (o) => createHash("sha1").update(JSON.stringify(o)).digest("hex").slice(0, 12);
-const toSec = (v) => {
-  if (typeof v === "number") return v;
-  const p = String(v).trim().split(":").map(Number);
-  if (p.some((x) => Number.isNaN(x))) throw new Error(`Waktu tidak dikenal: "${v}" (pakai detik atau h:mm:ss.s)`);
-  return p.reduce((a, x) => a * 60 + x, 0);
-};
-const py = (argv) => {
-  const r = spawnSync(PY, [TOOLS, ...argv], { cwd: ENGINE, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 26 });
-  if (r.status !== 0) throw new Error(`sinema_tools.py ${argv[0]} gagal`);
-  return r.stdout.trim().split("\n").at(-1);
-};
-const slugify = (s) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40);
-const clean = (w) => w.replace(/[^\p{L}\p{N}'’-]/gu, "").replace(/^[-']+|[-']+$/g, "");
-const normTok = (w) => clean(w).toLowerCase().replace(/’/g, "'");
 
 // ------------------------------------------------------------------ --new
 if (has("new")) {
-  const film = opt("film") && path.resolve(opt("film"));
-  if (!film || !existsSync(film)) throw new Error("Pemakaian: npm run sinema -- --new --film=<file film> --judul=\"Judul\" [--genre=..] [--musik=<lagu>]");
-  const judul = opt("judul");
-  if (!judul) throw new Error("--judul wajib (judul film, untuk riset sinopsis & konteks)");
-  const brand = opt("brand") ?? "feminine-allure";
-  const prof = brandProfile(brand);
-  if (!prof) console.log(`! Profil brand "${brand}" belum ada di Brands/; proyek tetap dibuat.`);
-  const d = new Date();
-  const day = opt("tanggal") ?? `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  const nn = (existsSync(DIRS.projects) ? readdirSync(DIRS.projects) : []).filter((n) => n.startsWith(`${day}-`)).map((n) => parseInt(n.split("-")[1]) || 0).reduce((a, b) => Math.max(a, b), 0) + 1;
-  const name = `${day}-${String(nn).padStart(2, "0")}-${opt("slug") ?? slugify(`${brand.split("-")[0]}-${judul}`)}`;
-  if (!NAME_RE.test(name)) throw new Error(`Nama proyek tidak valid: ${name}`);
-  const dir = path.join(DIRS.projects, name);
-  mkdirSync(path.join(dir, "sinema"), { recursive: true });
-  mkdirSync(path.join(dir, "posting"), { recursive: true });
-  const spec = {
-    _doc: "Spesifikasi edit Sinema. Waktu boleh detik atau h:mm:ss.s (waktu FILM). Urutan shots = urutan di video. Rincian: Engine/styles/sinema/STYLE.md",
-    profile: brand,
-    style: opt("style") ?? prof?.style ?? "sinema",
-    film: { path: film, judul, tahun: opt("tahun") ? Number(opt("tahun")) : null, genre: opt("genre") ?? null, bahasa: opt("bahasa") ?? prof?.bahasa ?? "en", srt: opt("srt") ? path.resolve(opt("srt")) : null },
-    musik: opt("musik") ? { file: path.resolve(opt("musik")), drop: "auto", dropDi: "narasi2" } : null,
-    narator: null,
-    kandidat: [],
-    shots: [],
-    narasi: [],
-    montase: { shots: [] },
-    kunci: [],
-    emosi: [],
-    cover: null,
-  };
-  writeFileSync(path.join(dir, "sinema.json"), JSON.stringify(spec, null, 2) + "\n");
-  writeFileSync(path.join(dir, "brief.md"), `# ${name}\n\n- Jenis: edit film (style Sinema), brand ${brand}\n- Film: ${judul}${spec.film.tahun ? ` (${spec.film.tahun})` : ""} · genre ${spec.film.genre ?? "-"} · ${film}\n- Musik: ${spec.musik?.file ?? "-"}\n- Dibuat ${new Date().toISOString().slice(0, 10)}\n`);
-  console.log(`Proyek: ${rel(dir)}\nBerikutnya: npm run sinema -- ${name} --analyze`);
+  proyekBaru({ opt });
   process.exit(0);
 }
 
 // ------------------------------------------------------------------ proyek
-const name = resolveName(args.find((a) => !a.startsWith("--")));
+const name = resolveName(pos[0]);
 const paths = P(name);
 const SPEC = path.join(paths.dir, "sinema.json");
 const spec = readJson(SPEC, null);
@@ -152,29 +99,6 @@ if (opt("sheet")) {
 }
 
 // ------------------------------------------------------------------ transkrip
-const parseSrt = (txt) =>
-  txt.replace(/\r/g, "").replace(/^\uFEFF/, "").split(/\n\s*\n/).map((b) => {
-    const lines = b.split("\n");
-    const i = lines.findIndex((l) => l.includes("-->"));
-    const m = i >= 0 && lines[i].match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)/);
-    if (!m) return null;
-    const t = (h, mi, s, ms) => +h * 3600 + +mi * 60 + +s + +ms / 1000;
-    const text = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").replace(/\{[^}]+\}/g, "").replace(/(^|\s)-\s+/g, " ").replace(/\[[^\]]*\]|\([^)]*\)/g, "").trim();
-    return text ? { s: t(m[1], m[2], m[3], m[4]), e: t(m[5], m[6], m[7], m[8]), text } : null;
-  }).filter(Boolean);
-/** Kata dibagi rata (bobot panjang huruf) di dalam rentang [s, e]. */
-const spread = (text, s, e) => {
-  const toks = text.split(/\s+/).filter((w) => clean(w));
-  const wt = toks.map((w) => clean(w).length + 1.5);
-  const tot = wt.reduce((a, b) => a + b, 0) || 1;
-  let t = s;
-  return toks.map((w, i) => {
-    const d = ((e - s) * wt[i]) / tot;
-    const o = { w, s: +t.toFixed(3), e: +(t + d * 0.92).toFixed(3) };
-    t += d;
-    return o;
-  });
-};
 const writeTranscriptMd = (words, ranges) => {
   const lines = [`# Transkrip ${spec.film.judul} (waktu film)\n`, "Sumber: " + (spec.film.srt ? "file SRT" : "ElevenLabs Scribe") + ". Pilih kalimat untuk shots di sinema.json.\n"];
   for (const r of ranges) {
@@ -338,12 +262,13 @@ const narasi = async ({ estimateOnly = false } = {}) => {
 };
 
 // ------------------------------------------------------------------ rencana timeline
-const musicWav = path.join(W, "musik.wav");
+let musicWav = path.join(W, "musik.wav");
 const beatsOf = () => {
   if (!spec.musik?.file) return null;
   if (!existsSync(spec.musik.file)) throw new Error(`File musik tidak ditemukan: ${spec.musik.file}`);
   const key = hash([spec.musik.file, statSync(spec.musik.file).mtimeMs]);
   const bj = path.join(W, `beats-${key}.json`);
+  musicWav = path.join(W, `musik-${key}.wav`);
   if (!existsSync(musicWav) || !existsSync(bj)) {
     run("ffmpeg", ["-v", "error", "-y", "-i", spec.musik.file, "-map", "0:a:0", "-ar", "48000", "-ac", "2", musicWav]);
     execFileSync(PY, [path.join(ENGINE, "scripts", "edit_media.py"), "beats", "--audio", musicWav, "--out", bj], { cwd: ENGINE, stdio: ["ignore", "ignore", "inherit"] });
@@ -371,7 +296,7 @@ const plan = (narr) => {
     if (!(b > a)) throw new Error(`shot ${i + 1}: t[1] harus > t[0]`);
     const babak = s.babak ?? "dialog";
     const speed = s.speed ?? 1;
-    return { i: i + 1, kind: "main", babak, a, b, speed, d: (b - a) / speed, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom), fx: s.fx ?? [], sub: s.sub ?? true, gain: s.audio ?? (babak === "dialog" ? 1 : 0.85), catatan: s.catatan ?? "" };
+    return { i: i + 1, kind: "main", babak, a, b, speed, d: (b - a) / speed, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom), fx: s.fx ?? [], sub: s.sub ?? true, gain: s.audio ?? (babak === "dialog" ? 1 : 0.85), lock: s.lock ?? false, catatan: s.catatan ?? "" };
   });
   if (!shots.length) throw new Error('sinema.json "shots" masih kosong (lihat STYLE.md: babak dialog -> aksi -> montase)');
   let t = 0;
@@ -394,7 +319,7 @@ const plan = (narr) => {
   }
   // montase di ketukan
   const M = st.babak?.montase ?? {};
-  const mont = (spec.montase?.shots ?? []).map((s, k) => ({ i: shots.length + k + 1, kind: "montase", babak: "montase", a: toSec(s.t?.[0] ?? s.t), speed: s.speed ?? 1, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom ?? [1, 1.04]), fx: s.fx ?? [], sub: s.sub ?? false, gain: s.audio ?? A.filmUnderMontage ?? 0.15, catatan: s.catatan ?? "" }));
+  const mont = (spec.montase?.shots ?? []).map((s, k) => ({ i: shots.length + k + 1, kind: "montase", babak: "montase", a: toSec(s.t?.[0] ?? s.t), speed: s.speed ?? 1, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom ?? [1, 1.04]), fx: s.fx ?? [], sub: s.sub ?? false, gain: s.audio ?? A.filmUnderMontage ?? 0.15, lock: s.lock ?? false, catatan: s.catatan ?? "" }));
   if (mont.length) {
     let times = null;
     if (beats?.beats?.length) {
@@ -424,24 +349,61 @@ const plan = (narr) => {
     const lim = (st.babak?.[s.babak]?.shotSec ?? [0, 99]);
     if (s.kind === "main" && (s.d < lim[0] - 0.05 || s.d > lim[1] + 0.05)) warn(`shot ${s.i} (${s.babak}) ${s.d.toFixed(2)} dtk di luar ${lim[0]}-${lim[1]} dtk`);
   }
+  // penjaga "frame nyasar": potongan asli film yang jatuh dekat tepi shot (1-8 frame adegan lain) terasa seperti
+  // cut yang kasar. Sumber shot aksi/montase digeser sedikit; dialog tidak (sinkron ucapan). Matikan: "sliverGuard": false.
+  const SG = spec.sliverGuard === false ? null : { edgeSec: 0.35, maxShiftSec: { aksi: 1, montase: 1.5 }, cutPenaltySec: 0.5, thr: 0.25, ...(fx.sliverGuard ?? {}), ...(typeof spec.sliverGuard === "object" ? spec.sliverGuard : {}) };
+  if (SG) {
+    const sj = path.join(W, `scenes-${SG.thr}.json`);
+    if (!existsSync(sj)) py(["scenes", "--film", film, "--out", sj, "--thr", String(SG.thr)]);
+    const cuts = JSON.parse(readFileSync(sj, "utf8")).cuts;
+    for (const s of all) {
+      const max = SG.maxShiftSec[s.babak];
+      if (s.lock || !max) continue;
+      // margin ±0,05 dtk: fps 24→30 mengambil frame terdekat, jadi potongan yang "pas di tepi" tetap bisa jadi 1 frame nyasar
+      const L = s.src, edge = SG.edgeSec, m = SG.marginSec ?? 0.05;
+      const cost = (a0) => {
+        if (a0 < 0 || a0 + L > filmDur) return Infinity;
+        const inn = cuts.filter((c) => c > a0 - m && c < a0 + L + m);
+        if (inn.some((c) => c - a0 < edge || a0 + L - c < edge)) return Infinity;
+        return Math.abs(a0 - s.a) + inn.length * SG.cutPenaltySec;
+      };
+      if (cost(s.a) < Infinity) continue;
+      let best = null;
+      for (let d = -max; d <= max + 1e-9; d += 1 / 48) {
+        const c = cost(s.a + d);
+        if (c < (best?.c ?? Infinity)) best = { c, a: s.a + d };
+      }
+      if (!best) { warn(`shot ${s.i}: ada potongan film dekat tepi shot (frame nyasar), tak ada geseran ≤ ${max} dtk yang bersih`); continue; }
+      console.log(`  · shot ${s.i}: sumber ${s.a.toFixed(2)} → ${best.a.toFixed(2)} dtk film (${best.a >= s.a ? "+" : ""}${(best.a - s.a).toFixed(2)} dtk, hindari frame nyasar dari potongan film)`);
+      s.a = +best.a.toFixed(3);
+      s.b = s.a + s.src;
+    }
+  }
   for (let k = 1; k < all.length; k++) all[k].f0 = all[k - 1].f1; // tanpa celah
-  const totalFrames = all.at(-1).f1;
-  const total = totalFrames / FPS;
+  let totalFrames = all.at(-1).f1;
+  let total = totalFrames / FPS;
   const E = fx.ending ?? { whipSec: 0.3, flashSec: 0.15, fadeSec: 0.6 };
   const ending = { whip: Math.round(E.whipSec * FPS), flash: Math.round(E.flashSec * FPS), fade: Math.round(E.fadeSec * FPS) };
   ending.f0 = totalFrames - ending.whip - ending.flash - ending.fade;
+  // outro: layar hitam penuh + nama brand sinematik setelah lingkaran memudar (musik tetap jalan lalu memudar)
+  const filmFrames = totalFrames;
+  const OS = { ...(fx.outro ?? {}), ...(spec.outro && typeof spec.outro === "object" ? spec.outro : {}) };
+  const outroText = spec.outro === false || OS.enabled === false ? null : OS.text ?? (typeof spec.watermark === "string" ? spec.watermark : null) ?? prof.watermark ?? null;
+  const outro = outroText ? { f0: filmFrames, frames: Math.round((OS.sec ?? 3.4) * FPS), text: String(outroText).toUpperCase(), fadeSec: OS.musicFadeSec ?? 1.4, musicLevel: OS.musicLevel ?? 0.9 } : null;
+  if (outro) totalFrames += outro.frames;
+  total = totalFrames / FPS;
   // cek narasi
   const nz = st.narasi ?? {};
   if (N.length !== (nz.count ?? 3)) warn(`narasi ${N.length} titik (aturan style: ${nz.count ?? 3})`);
   N.forEach((n, k) => {
     const wc = n.text.split(/\s+/).length;
     if (nz.words && (wc < nz.words[0] || wc > nz.words[1])) warn(`narasi ${k + 1}: ${wc} kata (aturan ${nz.words[0]}-${nz.words[1]})`);
-    if (n.at + n.dur > total - 0.3) warn(`narasi ${k + 1} melewati akhir video`);
+    if (n.at + n.dur > filmFrames / FPS - 0.3) warn(`narasi ${k + 1} melewati akhir video`);
     if (N[k + 1] && n.at + n.dur + 0.2 > N[k + 1].at) warn(`narasi ${k + 1} bertabrakan dengan narasi ${k + 2}`);
   });
   const dr = st.babak?.duration;
   if (dr && (total < dr[0] || total > dr[1])) warn(`durasi ${total.toFixed(1)} dtk di luar ${dr[0]}-${dr[1]} dtk`);
-  return { shots: all, narr: N, totalFrames, total, ending, music: beats ? { offset, dropSec, dropAt, tempo: beats.tempo } : null };
+  return { shots: all, narr: N, totalFrames, total, filmFrames, ending, outro, music: beats ? { offset, dropSec, dropAt, tempo: beats.tempo } : null };
 };
 
 // ------------------------------------------------------------------ kartu subtitle
@@ -553,7 +515,7 @@ const cut = (tl) => {
   mkdirSync(path.dirname(out), { recursive: true });
   run("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", out]);
   const nf = parseInt(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", out]).trim());
-  if (nf !== tl.totalFrames) warn(`jumlah frame potongan ${nf} ≠ timeline ${tl.totalFrames}`);
+  if (nf !== tl.filmFrames) warn(`jumlah frame potongan ${nf} ≠ timeline ${tl.filmFrames}`);
   console.log(`  ${tl.shots.length} shot (${made} baru dipotong) -> ${path.relative(ENGINE, out)} · area ${ac.w}x${ac.h}`);
   return `media/sinema/${name}.mp4`;
 };
@@ -567,13 +529,19 @@ const mix = (tl) => {
     const lv = s.babak === "montase" ? A.musicMontage ?? 1 : s.babak === "aksi" ? A.musicUnderAction ?? 0.55 : A.musicUnderDialog ?? 0.12;
     env.push([s.start, lv], [Math.max(s.start, s.f1 / FPS - 0.2), lv]);
   }
+  const filmEnd = tl.filmFrames / FPS;
+  if (tl.outro) env.push([filmEnd, A.musicMontage ?? 1], [tl.total, tl.outro.musicLevel]);
   const specMix = {
     film,
     dur: tl.total,
     out: paths.mix,
     targetLufs: A.targetLufs ?? -14,
-    fadeOut: (tl.ending.flash + tl.ending.fade) / FPS,
+    fadeOut: tl.outro ? tl.outro.fadeSec : (tl.ending.flash + tl.ending.fade) / FPS,
+    filmFade: tl.outro ? { a: (tl.ending.f0 + tl.ending.whip) / FPS, b: filmEnd } : null,
     segments: tl.shots.map((s) => ({ t0: s.f0 / FPS, s: s.a, len: (s.f1 - s.f0) / FPS, speed: s.speed, gain: s.gain })),
+    crossfade: spec.cutCrossfadeSec ?? A.cutCrossfadeSec ?? 0.12, // sambungan audio film antar-shot (equal-power, berpusat di potongan)
+    gainRamp: A.cutGainRampSec ?? 0.35, // volume film berpindah pelan antar-babak
+    leveler: (spec.filmLeveler ?? A.filmLeveler) === false ? null : { ratio: 0.5, maxDb: 6, ...(spec.filmLeveler ?? A.filmLeveler ?? {}) }, // perata lompatan level antar-shot
     duck: nwin.map((w) => ({ ...w, gain: nz.filmDuck ?? 0.25 })),
     clips: tl.narr.filter((n) => n.file).map((n) => ({ file: n.file, at: n.at, gain: spec.narasiGain ?? 1.3 })),
     music: tl.music ? { file: musicWav, offset: tl.music.offset, env, duck: nwin.map((w) => ({ ...w, gain: 0.6 })) } : null,
@@ -602,6 +570,7 @@ const propsOf = (tl, cards, video, audio) => {
     cards: cards.map(({ f0, f1, lines }) => ({ f0, f1, lines })),
     fx: { flashFrames: st.fx?.flashFrames ?? 2, whipFrames: Math.round((st.fx?.whipSec ?? 0.25) * FPS) },
     ending: tl.ending,
+    outro: tl.outro ? { f0: tl.outro.f0, frames: tl.outro.frames, text: tl.outro.text } : null,
   };
 };
 const writeCompat = (tl, cards, audio) => {
