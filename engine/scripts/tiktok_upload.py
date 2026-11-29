@@ -21,7 +21,7 @@ import os
 import sys
 from pathlib import Path
 
-from tiktok_unggah.dasar import MAIN, headless_default, open_profile, result, say
+from tiktok_unggah.dasar import MAIN, headless_default, open_profile, result, say, simpan_gagal
 from tiktok_unggah.sesi import account_name, cmd_login, has_session, install_mock, netscape_cookies
 from tiktok_unggah.formulir import CAPTCHA_STOP, CaptchaPerlu, Latihan, SampulGagal, captcha_visible, check_captcha, dismiss_popups, set_ai_label, set_cover, set_description, set_interactivity
 from tiktok_unggah.jadwal import JadwalGagal, SCHED_DIAG, SCHED_RADIO, set_schedule_factory
@@ -154,11 +154,7 @@ def cmd_upload(a) -> int:
             errs = [m for m in col.msgs if m]
             if CAPTCHA_STOP or (not state.get("posted") and captcha_visible(page)):
                 result(ok=False, alasan="captcha", akun=akun, headless=headless, pesan=(CAPTCHA_STOP or ["TikTok meminta CAPTCHA"])[-1])
-                try:
-                    if job.get("screenshotGagal"):
-                        page.screenshot(path=job["screenshotGagal"], full_page=True)
-                except Exception:
-                    pass
+                simpan_gagal(page, job.get("screenshotGagal"))
                 return 5
             if job.get("latihan") and not state.get("posted"):
                 # Latihan dilempar sebagai pengecualian -> dicatat pustaka sebagai gagal; itu yang diharapkan
@@ -178,11 +174,7 @@ def cmd_upload(a) -> int:
                     result(ok=False, alasan="labelAI", akun=akun, pesan="label konten AI tidak bisa dicentang; unggah video ini manual")
                 else:
                     result(ok=False, alasan="unggah", akun=akun, pesan="; ".join(errs[-3:]) or "unggahan gagal")
-                try:
-                    if job.get("screenshotGagal"):
-                        page.screenshot(path=job["screenshotGagal"], full_page=True)
-                except Exception:
-                    pass
+                simpan_gagal(page, job.get("screenshotGagal"))
                 return 5
             extra = {"tiruan": page.evaluate("window.__posted || null")} if mock else {}
             result(ok=True, akun=akun, jadwalTerbaca=state.get("jadwalTerbaca"), labelAI=bool(state.get("labelAI")), sampul=state.get("sampul"), sampulPesan=state.get("sampulPesan"), interaksi=state.get("interaksi"), browser=browser, **extra)
@@ -193,11 +185,7 @@ def cmd_upload(a) -> int:
             if isinstance(e, CaptchaPerlu) or CAPTCHA_STOP or captcha_visible(page):
                 alasan = "captcha"
             result(ok=False, alasan=alasan, headless=headless, pesan=msg)
-            try:
-                if job.get("screenshotGagal"):
-                    page.screenshot(path=job["screenshotGagal"], full_page=True)
-            except Exception:
-                pass
+            simpan_gagal(page, job.get("screenshotGagal"))
             return 5
         finally:
             try:

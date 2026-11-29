@@ -45,4 +45,7 @@ langkah "TypeScript (tsc --noEmit)"
 langkah "Skema pengaturan bawaan (style, config)"
 (cd engine && node scripts/selftest.mjs --only=skema </dev/null | tail -1)
 
+langkah "Uji unit (node --test)"
+(cd engine && node --test test/ 2>&1 | tail -8)
+
 printf '\n✓ CI lokal lulus (%s)\n' "$(git -C "$REPO" rev-parse --short HEAD)"

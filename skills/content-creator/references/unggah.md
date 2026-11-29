@@ -33,9 +33,18 @@ riwayat per proyek, dan penolakan unggah ganda.
 
 ## TikTok
 
-- Jadwal 20 menit-10 hari ke depan. Robot browser tidak resmi (browser tersembunyi/headless, beberapa menit, tidak
-  ada jendela yang terbuka). Saat login pertama, ingatkan sekali: akun bisa dibatasi TikTok, cookie perlu login ulang
-  berkala.
+> **Batas jujur:** unggah TikTok memakai **robot browser tidak resmi** (tiktok-uploader 1.2.0 yang dikunci versinya),
+> bukan API. API resmi TikTok (Content Posting API) mewajibkan aplikasi lolos audit TikTok; tanpa audit, unggahan
+> lewat API hanya bisa privat. Akibatnya: robot bisa rusak bila TikTok mengubah tampilan web, dan akun bisa dibatasi
+> karena pola unggah otomatis. Pengaman yang ada: batas harian per brand, sampul/label AI/jadwal diverifikasi
+> (gagal → batal, tidak pernah tayang setengah benar), CAPTCHA tidak pernah ditembus, diagnostik saat gagal, dan
+> selftest terhadap halaman tiruan (termasuk uji negatif). Unggah manual selalu jadi cadangan yang sah.
+
+- Jadwal 20 menit-10 hari ke depan. Browser tersembunyi/headless, beberapa menit, tidak ada jendela yang terbuka.
+  Saat login pertama, ingatkan sekali: akun bisa dibatasi TikTok, cookie perlu login ulang berkala.
+- **Batas harian**: paling banyak `tiktok.batasHarian` unggahan robot per brand per 24 jam (bawaan 10, `0` = tanpa
+  batas; latihan dan gagal tidak dihitung). Tercapai → `--cek` menolak; sarankan menunda, dan naikkan nilainya di
+  `Brands/<slug>/profile.json` hanya bila pengguna memintanya.
 - Login: `npm run tiktok -- login <brand>` (jendela browser terbuka, login dengan QR dari aplikasi TikTok; cadangan
   `--cookies=<cookies.txt>` yang diekspor pengguna dari Chrome).
 - Label AI gagal dicentang → unggahan dibatalkan; minta pengguna unggah manual dengan label AI.
@@ -45,7 +54,9 @@ riwayat per proyek, dan penolakan unggah ganda.
 - **Wajib bersampul khusus**: `thumbnail.jpg` dari paket posting selalu dipasang sebagai sampul. Tanpa thumbnail →
   ditolak (jalankan `npm run posting` dulu); sampul gagal terpasang → unggahan dibatalkan, video tidak pernah tayang
   dengan sampul frame bawaan TikTok. Tagar caption paling banyak 5 (otomatis).
-- Gagal karena tampilan TikTok berubah atau jaringan → tangkapan `posting/tiktok-gagal.png`.
+- Gagal karena tampilan TikTok berubah atau jaringan → tangkapan `posting/tiktok-gagal.png` + `posting/tiktok-gagal.html`
+  (HTML halaman tanpa `<script>`, untuk memperbaiki selector di `scripts/tiktok_unggah/`; pemilih jadwal:
+  `tiktok-jadwal-gagal.html`). Perbaikan selector selalu diuji dengan `--latihan` di akun uji sebelum unggah sungguhan.
 - Uji pertama di akun TikTok uji milik pengguna: `--privat` (hanya saya) dan/atau `--latihan` (formulir terisi, tanpa
   klik Post, tangkapan `posting/tiktok-latihan.png`).
 

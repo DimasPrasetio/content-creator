@@ -30,10 +30,12 @@ const SAMPLE_MD = path.join(ENGINE, "selftest", "sample.md");
 const SAMPLE_AUDIO = path.join(ENGINE, "selftest", "sample.mp3");
 const rows = [];
 
-const step = (label, cmd, a, { allowFail = false } = {}) => {
+// allowFail: gagal = PERINGATAN (langkah opsional). expectFail: uji negatif, perintah HARUS ditolak (keluar != 0);
+// ditolak = LULUS, ternyata lolos = GAGAL. Pesan penolakannya diperiksa terpisah lewat step.last.
+const step = (label, cmd, a, { allowFail = false, expectFail = false } = {}) => {
   const t0 = Date.now();
   const r = spawnSync(cmd, a, { cwd: ENGINE, encoding: "utf8" });
-  const okk = r.status === 0;
+  const okk = expectFail ? r.status !== 0 : r.status === 0;
   const out = (r.stdout + r.stderr).trim().split("\n").filter(Boolean);
   rows.push({ langkah: label, hasil: okk ? "LULUS" : allowFail ? "PERINGATAN" : "GAGAL", detik: Math.round((Date.now() - t0) / 1000), catatan: (out.findLast((l) => /Selesai|lolos|gagal|error|GAGAL|siap|PASS|FAIL|Cek tata/i.test(l)) ?? out.at(-1) ?? "").trim().slice(0, 90) });
   process.stdout.write(`${okk ? "✓" : "✗"} ${label}\n`);
@@ -159,7 +161,7 @@ if (full) {
     npm("QA mg4", "qa", [NAME]);
   }
   writeFileSync(p.storyboard, JSON.stringify({ composition: "Pop", brand: { left: "SELFTEST", right: "" }, scenes: Array.from({ length: scenesN }, (_, i) => ({ key: `EX${i + 1}`, trans: i ? "slash" : "none" })) }, null, 2));
-  npm("preview Pop + cek tata letak", "render", [NAME, "--preview"], { allowFail: true });
+  npm("preview Pop + cek tata letak", "render", [NAME, "--preview"]);
 }
 // 6) mesin edit footage (style ngobrol, dipanggil dengan nama lama "narration" untuk menguji alias), tanpa kredit: footage sintetis + suara sampel + transkrip sidecar
 const NE = "00000000-02-selftest-edit";

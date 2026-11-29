@@ -33,7 +33,7 @@ berikutnya; video lama tidak diubah dan tidak diingat mesin.
 | `pronounce`, `asrAlias` | peta string → string | kamus pelafalan / alias transkrip |
 | `narator` | objek | narator Sinema |
 | `encode` | `{crf, maxrate, bufsize, preset, audioBitrate}` | |
-| `tiktok` | `{akun, comment, duet, stitch, jadwal}` | |
+| `tiktok` | `{akun, comment, duet, stitch, batasHarian, jadwal}` | `batasHarian`: unggahan robot per 24 jam (bawaan 10, 0 = tanpa batas) |
 | `instagram` | `{akun, feed, jadwal}` | |
 | `youtube` | `{akun, privasi: public\|unlisted\|private, kategori, bahasa, jadwal}` | |
 

@@ -33,6 +33,13 @@ const records = (file) =>
     ? readdirSync(DIRS.projects).flatMap((d) => (readJson(path.join(DIRS.projects, d, file), null)?.unggahan ?? []).map((u) => ({ ...u, nama: d })))
     : [];
 
+/** Jumlah unggahan sungguhan (ok, bukan latihan, bukan halaman tiruan selftest) brand itu sejak `since` (ms UTC). */
+export const countRecent = (recs, slug, since) =>
+  recs.filter((r) => r.brand === slug && r.ok && !r.latihan && !r.tiruan && Date.parse(r.at) >= since).length;
+
+/** Unggahan brand itu di platform itu dalam `hours` jam terakhir (semua proyek), untuk batas harian robot. */
+export const recentUploads = (slug, platform, hours = 24, now = Date.now()) => countRecent(records(`${platform}.json`), slug, now - hours * 3600e3);
+
 const readHolds = () => readJson(HOLD, { pesanan: [] });
 const activeHolds = (platform, now) => {
   const recs = platform === "instagram" ? [] : records(`${platform}.json`);

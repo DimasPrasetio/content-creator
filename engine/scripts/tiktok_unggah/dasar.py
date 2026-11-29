@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +19,25 @@ def say(msg: str) -> None:
 
 def result(**kw) -> None:
     print("HASIL " + json.dumps(kw, ensure_ascii=False), flush=True)
+
+
+_SCRIPT = re.compile(r"<script\b[^>]*>.*?</script>", re.S | re.I)
+
+
+def simpan_gagal(page, png: str | None, batas: int = 2_000_000) -> None:
+    """Diagnostik saat gagal: tangkapan layar + HTML halaman (tanpa <script>: data JSON TikTok bisa memuat token sesi)
+    di sebelahnya (<png>.html), supaya selector yang berubah bisa diperbaiki. Tidak pernah melempar."""
+    if not png:
+        return
+    try:
+        page.screenshot(path=png, full_page=True)
+    except Exception:
+        pass
+    try:
+        html = _SCRIPT.sub("", page.content())[:batas]
+        Path(png).with_suffix(".html").write_text(html, encoding="utf-8")
+    except Exception:
+        pass
 
 
 def headless_default() -> bool:

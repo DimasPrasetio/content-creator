@@ -46,7 +46,7 @@ export async function tiktokTest({ npm, rows, step, keep }) {
     run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x223344:s=1080x1920", "-frames:v", "1", p.thumbnail]);
     writeFileSync(p.caption, "Video uji unggah otomatis!\n\nDibuat content-creator. #belajar #fyp\n");
 
-    npm("tiktok: tolak bila brand belum login", "tiktok", [NAME, "--cek", "--sekarang"], { allowFail: true });
+    npm("tiktok: tolak bila brand belum login", "tiktok", [NAME, "--cek", "--sekarang"], { expectFail: true });
     row("tiktok: pesan belum login jelas", /belum punya login TikTok/.test(step.last) && /npm run tiktok -- login umum/.test(step.last));
 
     const ck = path.join(p.dir, "cookies-uji.txt");
@@ -55,12 +55,12 @@ export async function tiktokTest({ npm, rows, step, keep }) {
     const acc = json(path.join(base, "umum", "akun.json"), {});
     row("tiktok: login tersimpan di luar workspace, cookie tidak tercetak", acc.akun === "@akun_uji" && !/nilai-uji/.test(step.last), `${acc.akun} · ${acc.sesiBerakhir?.slice(0, 10)}`);
 
-    npm("tiktok: wajib pilih waktu tayang", "tiktok", [NAME, "--cek"], { allowFail: true });
+    npm("tiktok: wajib pilih waktu tayang", "tiktok", [NAME, "--cek"], { expectFail: true });
     row("tiktok: tanpa --sekarang/--jadwal ditolak", /pilih waktu tayang/.test(step.last));
     // tanpa thumbnail.jpg = ditolak (video TikTok wajib bersampul khusus)
     const thumbAway = p.thumbnail + ".pindah";
     renameSync(p.thumbnail, thumbAway);
-    npm("tiktok: tolak bila thumbnail tidak ada", "tiktok", [NAME, "--cek", "--sekarang"], { allowFail: true });
+    npm("tiktok: tolak bila thumbnail tidak ada", "tiktok", [NAME, "--cek", "--sekarang"], { expectFail: true });
     renameSync(thumbAway, p.thumbnail);
     row("tiktok: tanpa thumbnail.jpg tidak diunggah", /thumbnail\.jpg tidak ada/.test(step.last));
     npm("tiktok: cek lolos (sekarang)", "tiktok", [NAME, "--cek", "--sekarang"]);
@@ -75,14 +75,18 @@ export async function tiktokTest({ npm, rows, step, keep }) {
 
     // sampul gagal terpasang -> dibatalkan, tidak pernah diposting dengan sampul bawaan
     process.env.CC_TIKTOK_MOCK_COVER = "gagal";
-    npm("tiktok: sampul gagal -> batal", "tiktok", [NAME, "--sekarang"], { allowFail: true });
+    npm("tiktok: sampul gagal -> batal", "tiktok", [NAME, "--sekarang"], { expectFail: true });
     delete process.env.CC_TIKTOK_MOCK_COVER;
     const g = (json(path.join(p.dir, "tiktok.json"), { unggahan: [] }).unggahan.at(-1)) ?? {};
     row("tiktok: tanpa sampul khusus tidak diposting", g.ok === false && g.alasan === "sampul" && g.sampul === false && /TIDAK diunggah/.test(step.last), `${g.alasan} · ${g.pesan ?? ""}`);
+    const gHtml = path.join(p.dir, "posting", "tiktok-gagal.html");
+    const gTxt = existsSync(gHtml) ? readFileSync(gHtml, "utf8") : "";
+    row("tiktok: diagnostik gagal = PNG + HTML tanpa <script>", existsSync(path.join(p.dir, "posting", "tiktok-gagal.png")) && gTxt.length > 200 && !/<script/i.test(gTxt) && /tiktok-gagal\.html/.test(step.last),
+      `${gTxt.length} karakter HTML`);
 
     // CAPTCHA di browser tersembunyi (bawaan) -> berhenti, tidak ditembus, saran --jendela
     process.env.CC_TIKTOK_MOCK_CAPTCHA = "ya";
-    npm("tiktok: CAPTCHA -> berhenti", "tiktok", [NAME, "--sekarang"], { allowFail: true });
+    npm("tiktok: CAPTCHA -> berhenti", "tiktok", [NAME, "--sekarang"], { expectFail: true });
     delete process.env.CC_TIKTOK_MOCK_CAPTCHA;
     const c = (json(path.join(p.dir, "tiktok.json"), { unggahan: [] }).unggahan.at(-1)) ?? {};
     row("tiktok: CAPTCHA di headless -> batal + saran --jendela", c.ok === false && c.alasan === "captcha" && /--jendela/.test(step.last) && /TIDAK diunggah/.test(step.last), `${c.alasan} · ${c.pesan ?? ""}`);
@@ -95,13 +99,13 @@ export async function tiktokTest({ npm, rows, step, keep }) {
     const lastEntry = () => (json(path.join(p.dir, "tiktok.json"), { unggahan: [] }).unggahan.at(-1)) ?? {};
     for (const v of ["lama", "baru-macet"]) {
       process.env.CC_TIKTOK_MOCK_JADWAL = v;
-      npm(`tiktok: latihan jadwal (pemilih ${v})`, "tiktok", [NAME, "--latihan", `--jadwal=${J}`], { allowFail: true });
+      npm(`tiktok: latihan jadwal (pemilih ${v})`, "tiktok", [NAME, "--latihan", `--jadwal=${J}`]);
       delete process.env.CC_TIKTOK_MOCK_JADWAL;
       const e = lastEntry();
       row(`tiktok: jadwal terpasang & terbaca ulang (pemilih ${v})`, e.ok === true && e.latihan === true && e.jadwalTerbaca === lokal && /dibaca ulang dari formulir/.test(step.last), `${e.jadwalTerbaca ?? e.pesan ?? "?"} vs ${lokal}`);
     }
     process.env.CC_TIKTOK_MOCK_JADWAL = "aneh";
-    npm("tiktok: pemilih jadwal tak dikenal -> batal", "tiktok", [NAME, `--jadwal=${J}`], { allowFail: true });
+    npm("tiktok: pemilih jadwal tak dikenal -> batal", "tiktok", [NAME, `--jadwal=${J}`], { expectFail: true });
     delete process.env.CC_TIKTOK_MOCK_JADWAL;
     const ja = lastEntry();
     row("tiktok: jadwal gagal -> tidak diposting + diagnostik", ja.ok === false && ja.alasan === "jadwal" && !ja.tiruan && existsSync(path.join(p.dir, "posting", "tiktok-jadwal-gagal.html")) && /TIDAK diunggah/.test(step.last), `${ja.alasan} · ${ja.pesan ?? ""}`);
@@ -115,7 +119,7 @@ export async function tiktokTest({ npm, rows, step, keep }) {
     row("tiktok: jadwal ikut terposting (pemilih combobox)", t.jadwal === lokal && last.jadwalTerbaca === lokal && /Terjadwal tayang/.test(step.last), `${t.jadwal} vs ${lokal}`);
     row("tiktok: tidak ada cookie di keluaran", !/nilai-uji|sessionid/i.test(step.last));
 
-    npm("tiktok: tolak unggah ganda", "tiktok", [NAME, "--sekarang"], { allowFail: true });
+    npm("tiktok: tolak unggah ganda", "tiktok", [NAME, "--sekarang"], { expectFail: true });
     row("tiktok: video yang sama tidak terunggah dua kali", /sudah diunggah/.test(step.last));
 
     npm("tiktok: logout", "tiktok", ["logout", "umum"]);

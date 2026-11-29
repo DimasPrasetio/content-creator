@@ -11,7 +11,7 @@ import { cli, DIRS, ENGINE, P, archiveResult, draftTiming, encodeFor, findLogo, 
 const { pos, opt, flag } = cli();
 const name = resolveName(pos[0]);
 const preview = flag("preview");
-const frames = opt("frames").split(",").map(Number);
+const frames = opt("frames")?.split(",").map(Number);
 
 const draft = flag("draft");
 if (draft && !preview) throw new Error("--draft hanya untuk --preview (video akhir butuh voice over).");

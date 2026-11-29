@@ -59,7 +59,7 @@ export const PROFILE = {
     asrAlias: { type: "map", of: { type: S } },
     narator: { type: "object" },
     encode: { type: "object", keys: { crf: { type: N }, maxrate: { type: [S, "null"] }, bufsize: { type: [S, "null"] }, preset: { type: S }, audioBitrate: { type: S } } },
-    tiktok: { type: "object", keys: { akun: { type: S }, comment: { type: B }, duet: { type: B }, stitch: { type: B }, jadwal } },
+    tiktok: { type: "object", keys: { akun: { type: S }, comment: { type: B }, duet: { type: B }, stitch: { type: B }, batasHarian: { type: N }, jadwal } },
     instagram: { type: "object", keys: { akun: { type: S }, feed: { type: B }, jadwal } },
     youtube: {
       type: "object",
