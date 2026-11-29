@@ -58,7 +58,8 @@ Anton, Fira Sans). Render paralel 4 browser + GPU (`npm run html`), stills/previ
 5. **Warna punya arti** (tema): `accent` = sorotan/brand, `accent2` = struktur, `ok` hanya benar/jalan, `bad` hanya salah/error.
    Maks dua aksen per layar.
 6. **Subtitle karaoke otomatis**: kata menyala tepat saat diucapkan (`subtitle.said`), kata kunci `KEY` (`subtitle.key`),
-   belum diucapkan `subtitle.unsaid`. Potongan maks ±42 huruf, 2 baris.
+   belum diucapkan `subtitle.unsaid`. Potongan maks ±42 huruf, 2 baris. `subtitle.mode: "aktif"` = hanya kata yang sedang
+   diucapkan berwarna `subtitle.key` dan membesar `subtitle.scale` (bawaan 1.12); kata lain `said`/`unsaid`.
 7. `npm run produce` menolak render bila ada `cue` yang katanya tidak ada di scene itu (elemen akan muncul di awal scene).
    Di halaman, cue yang meleset juga dilaporkan sebagai error render.
 
@@ -125,7 +126,7 @@ Tema: `markImage: true` = `mark()`/`closing()` memakai logo `watermark.image` (t
 bawaan style, `style` = palet style). Tanpa style: `theme.default.json` + seluruh `Brands/<slug>/theme.json` (cara lama). Kunci di bawah boleh
 ditulis di style maupun brand; brand idealnya hanya berisi identitas + `colors`.
 `layout` ("aman" bawaan = zona aman TikTok, "penuh" = tata letak lama) · `timing` {lead, crossfade} · `colors` (bg, grid, panel, track, text, dim, accent, accent2, info, ok, warn, bad, extra) · `fonts` (head, body, mono) · `stroke` ·
-`progress` · `label.text` · `glow` · `highlight` {bg, fg} · `subtitle` {said, unsaid, key} · `watermark` {parts: [[teks, warna]], opacity, size (px, bawaan 36; thumbnail ikut diskalakan); atau `image` (logo, path relatif ke `Brands/<slug>/`, PNG transparan untuk latar gelap; disalin `npm run new` ke `html/watermark.*`, `size` = tinggi px, bawaan 40; thumbnail memakai `mark` teks)}
+`progress` · `label.text` · `glow` · `highlight` {bg, fg} · `subtitle` {said, unsaid, key, mode?: "aktif", scale?} · `watermark` {parts: [[teks, warna]], opacity, size (px, bawaan 36; thumbnail ikut diskalakan); atau `image` (logo, path relatif ke `Brands/<slug>/`, PNG transparan untuk latar gelap; disalin `npm run new` ke `html/watermark.*`, `size` = tinggi px, bawaan 40; thumbnail memakai `mark` teks)}
 (null = tanpa) · `mark` · `cta.label` · `closing` {wordmark, descriptor, lines: [[kata, kata disorot, cue]]} (null = tanpa) ·
 `storyboard` {skill, brandOverlay, music, closingSfx}. Nilai warna boleh nama warna tema atau hex.
 
@@ -173,3 +174,14 @@ dua scene kamera: ±78 dtk render (tanpa kit kamera ±30 dtk). Atur jumlah lewat
 `"motionBlur"`, atau `--subframes=N` (1 = mati). Teks di lapisan kamera yang terpotong tepi bingkai tidak dihitung error
 cek tata letak (disengaja). SFX yang cocok di storyboard: `click` (ketuk/klik), `whoosh` (luncuran, `offset` −6 frame),
 `stamp` (cap), `ding` (status sinkron).
+
+## Kit milik style (v0.13.1) — `Styles/<slug>/kit/*.js|css`
+Style boleh membawa komponen sendiri (mis. rig karakter kartun). `npm run new` (juga `--refresh-kit`) menyalin semua
+`*.js`/`*.css` di folder `kit/` style aktif brand ke `html/`, CSS ditautkan sebelum `</head>`, JS dimuat **setelah**
+`kit-camera.js` dan **sebelum** `scenes.js`, jadi `scenes.js` bisa memanggil fungsinya. Untuk gerak per frame yang tidak
+cocok dengan jenis item bawaan (mulut bicara, kedip, langkah kaki), daftarkan kait:
+```js
+TICKS.push((t, sceneOp) => { /* t = detik; sceneOp(i) = opasitas crossfade scene i (0 = tidak tampil) */ });
+```
+Kait dipanggil `window.seek(t)` setelah semua item diterapkan, setiap frame (deterministik: hitung dari `t`, jangan dari
+waktu nyata). Jangan memakai `shot()` bila tidak perlu kamera, karena itu menyalakan motion blur (sub-frame).

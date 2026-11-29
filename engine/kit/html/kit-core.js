@@ -89,6 +89,9 @@ const NS = "http://www.w3.org/2000/svg";
 const zone = document.getElementById("zone");
 const items = [];
 const groups = [];
+// kait per frame untuk kit milik style (Styles/<slug>/kit/*.js, dimuat sebelum scenes.js): TICKS.push((t, sceneOp) => {...})
+// dipanggil window.seek setelah semua item; sceneOp(i) = opasitas crossfade scene i (0 = tidak tampil).
+const TICKS = [];
 let cur = zone;
 const LA = { fill: "none", stroke: C.text, "stroke-width": SW, "stroke-linecap": "round", "stroke-linejoin": "round" };
 function el(tag, attrs, parent) {
