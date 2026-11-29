@@ -18,11 +18,13 @@
 // Login tersimpan per brand di ~/.config/content-creator/tiktok/<brand>/ (profil browser, di luar repo & workspace;
 // tidak pernah dicetak, tidak ikut `npm run brand -- pack`). Riwayat unggah: Projects/<nama>/tiktok.json.
 // Pengaturan per brand (opsional) di Brands/<slug>/profile.json → "tiktok": {"comment": true, "duet": true,
-// "stitch": true, "akun": "@handle"} ("akun" = pengaman: unggah dibatalkan bila browser login sebagai akun lain).
+// "stitch": true, "akun": "@handle", "batasHarian": 10} ("akun" = pengaman: unggah dibatalkan bila browser login sebagai
+// akun lain; "batasHarian" = paling banyak unggahan robot per brand per 24 jam, 0 = tanpa batas, untuk mengurangi
+// risiko akun dibatasi TikTok karena pola unggah otomatis).
 // Bagian bersama ketiga platform: core/upload.mjs.
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { holdSlot, offsetOf, resolveJadwal } from "./core/jadwal.mjs";
+import { holdSlot, offsetOf, recentUploads, resolveJadwal } from "./core/jadwal.mjs";
 import * as U from "./core/upload.mjs";
 import { cli, DIRS, P, ROOT, brandProfile, resolveName } from "./lib.mjs";
 
@@ -36,6 +38,7 @@ const PF = U.platform({
   stdin: "inherit", // login & CAPTCHA berjendela bisa meminta Enter di terminal
   skip: (l) => /cookie|sessionid/i.test(l) || !l.trim(),
 });
+const BATAS_HARIAN = 10; // bawaan unggahan robot per brand per 24 jam (profile.json → tiktok.batasHarian)
 const statusOf = (slug) => U.sessionStatus(slug, PF.account(slug));
 
 /** Status semua brand (dipakai juga oleh npm run akun). */
@@ -95,7 +98,7 @@ const upload = async (cmd) => {
   const p = P(name);
   const slug = opt("akun") ?? p.brand;
   const prof = brandProfile(slug) ?? {};
-  const tcfg = { comment: true, duet: true, stitch: true, ...(prof.tiktok ?? {}) };
+  const tcfg = { comment: true, duet: true, stitch: true, batasHarian: BATAS_HARIAN, ...(prof.tiktok ?? {}) };
   const problems = [];
   const notes = [];
   const now = flag("sekarang");
@@ -137,10 +140,13 @@ const upload = async (cmd) => {
     problems.push(`profil brand ${slug} mengharapkan akun ${tcfg.akun}, tetapi login tersimpan = ${st.akun}`);
 
   const { recPath, vsha } = U.uploadRecord({ p, file: "tiktok.json", video, slug, flag, problems });
+  const recent = recentUploads(slug, "tiktok");
+  if (tcfg.batasHarian > 0 && recent >= tcfg.batasHarian && !flag("latihan"))
+    problems.push(`brand ${slug} sudah ${recent} unggahan robot TikTok dalam 24 jam (batas ${tcfg.batasHarian}): tunda dulu agar akun tidak dibatasi TikTok, atau naikkan "tiktok": {"batasHarian": N} di Brands/${slug}/profile.json bila pengguna memintanya`);
   if (!flag("cek") && !PF.libReady()) problems.push(PF.libMissing);
 
   console.log(`TikTok · ${name}`);
-  console.log(`  akun      : brand ${slug}${st.akun ? ` (${st.akun})` : ""} · ${st.status}`);
+  console.log(`  akun      : brand ${slug}${st.akun ? ` (${st.akun})` : ""} · ${st.status} · ${recent}${tcfg.batasHarian > 0 ? `/${tcfg.batasHarian}` : ""} unggahan 24 jam terakhir`);
   console.log(U.videoLine(video, info));
   console.log(`  sampul    : ${cover ? "thumbnail.jpg" : "-"}`);
   console.log(`  tayang    : ${sched ? `jadwal ${sched.local} WIB` : now ? "sekarang" : "?"}${flag("privat") ? " · privat (hanya saya)" : " · publik"}`);
@@ -199,16 +205,17 @@ const upload = async (cmd) => {
     if (job.latihan) return console.log(`\nLatihan selesai: formulir terisi${entry.labelAI ? " + label AI tercentang" : ""}, TIDAK diposting. Tangkapan: ${path.relative(ROOT, job.screenshot)}`);
     return console.log(`\n${sched ? `Terjadwal tayang ${sched.local} WIB` : "Terunggah"} di TikTok ${entry.akun ?? slug}${entry.labelAI ? " (berlabel konten AI)" : ""}. Tercatat di ${path.relative(ROOT, recPath)}.`);
   }
+  const gagal = `${path.relative(ROOT, job.screenshotGagal)} + ${path.relative(ROOT, job.screenshotGagal.replace(/\.png$/, ".html"))}`;
   const why = {
     login: `login TikTok brand ${slug} tidak berlaku lagi: pengguna menjalankan npm run tiktok -- login ${slug}`,
     akun: `browser login sebagai akun lain (${res?.pesan ?? ""}); login ulang dengan akun yang benar`,
-    sampul: `sampul khusus (thumbnail.jpg) tidak bisa dipasang (${res?.pesan ?? "?"}), jadi video TIDAK diunggah: video tanpa sampul khusus tidak boleh tayang. Lihat ${path.relative(ROOT, job.screenshotGagal)}; coba lagi, atau unggah manual dengan sampul itu`,
+    sampul: `sampul khusus (thumbnail.jpg) tidak bisa dipasang (${res?.pesan ?? "?"}), jadi video TIDAK diunggah: video tanpa sampul khusus tidak boleh tayang. Lihat ${gagal}; coba lagi, atau unggah manual dengan sampul itu`,
     captcha: res?.headless === false
       ? `TikTok meminta CAPTCHA dan tidak diselesaikan di jendela (${res?.pesan ?? "?"}), jadi video TIDAK diunggah. Ulangi perintah yang sama dengan --jendela dan selesaikan CAPTCHA-nya sendiri`
       : `TikTok meminta CAPTCHA (verifikasi manusia). Browser tersembunyi tidak bisa menampilkannya, jadi video TIDAK diunggah. Ulangi perintah yang sama dengan --jendela, lalu pengguna menyelesaikan CAPTCHA sendiri di jendela yang terbuka`,
-    jadwal: `jadwal tidak bisa dipasang di formulir TikTok (${res?.pesan ?? "?"}), jadi video TIDAK diunggah (tidak pernah tayang langsung). Diagnostik pemilih jadwal: ${path.relative(ROOT, path.join(path.dirname(job.screenshotGagal), "tiktok-jadwal-gagal.html"))} + ${path.relative(ROOT, job.screenshotGagal)}; tampilan TikTok kemungkinan berubah: perbaiki set_schedule di tiktok_upload.py, uji dengan --latihan, lalu ulangi`,
+    jadwal: `jadwal tidak bisa dipasang di formulir TikTok (${res?.pesan ?? "?"}), jadi video TIDAK diunggah (tidak pernah tayang langsung). Diagnostik pemilih jadwal: ${path.relative(ROOT, path.join(path.dirname(job.screenshotGagal), "tiktok-jadwal-gagal.html"))} + ${path.relative(ROOT, job.screenshotGagal)}; tampilan TikTok kemungkinan berubah: perbaiki set_schedule di tiktok_unggah/jadwal.py, uji dengan --latihan, lalu ulangi`,
     labelAI: "label konten AI tidak bisa dicentang otomatis, jadi video TIDAK diunggah. Unggah manual lewat aplikasi/web TikTok dan nyalakan label AI",
-  }[entry.alasan] ?? `${entry.pesan ?? "gagal"}. Bisa karena tampilan TikTok berubah, CAPTCHA, atau jaringan; lihat ${path.relative(ROOT, job.screenshotGagal)}`;
+  }[entry.alasan] ?? `${entry.pesan ?? "gagal"}. Bisa karena tampilan TikTok berubah, CAPTCHA, atau jaringan; lihat ${gagal} (HTML halaman tanpa skrip, untuk memperbaiki selector di tiktok_unggah/)`;
   throw new Error(`Unggah TikTok gagal: ${why}`);
 };
 
