@@ -1,9 +1,9 @@
 name: CI
 
+# Hanya dijalankan manual (tab Actions → Run workflow). Pemeriksaan rutin memakai CI lokal:
+# bin/ci-lokal.sh (atau bin/ci-lokal.sh --pasang-hook agar jalan otomatis sebelum git push).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   cek:

@@ -20,8 +20,9 @@ selftest penuh lulus), kecuali model brand-style dan nama opsi yang disebut di b
   paket `tiktok_unggah/`.
 - **SKILL.md** dari 663 menjadi ±340 baris alur inti; rincian pindah ke `skills/content-creator/references/`
   (`memilih-style.md`, `produksi.md`, `edit-footage.md`, `higgsfield.md`, `unggah.md`) dan dibaca saat dibutuhkan.
-- `.gitignore` menolak `cookies*.txt`, `client_secret*.json`, `.env`, `*.log`. **CI GitHub Actions** ringan:
-  `node --check`, `py_compile`, `tsc --noEmit`, dan skema style/config bawaan.
+- `.gitignore` menolak `cookies*.txt`, `client_secret*.json`, `.env`, `*.log`. **CI lokal** `bin/ci-lokal.sh`
+  (salinan bersih HEAD: `node --check`, `py_compile`, `tsc --noEmit`, skema style/config bawaan); `--pasang-hook`
+  menjalankannya otomatis sebelum `git push`. Workflow GitHub Actions yang sama tersedia, hanya dijalankan manual.
 - **Unggah YouTube Shorts** `npm run youtube` (pembantu `scripts/youtube_upload.py`, **YouTube Data API v3 resmi**,
   google-api-python-client 2.202.0 + google-auth-oauthlib 1.5.0, dipatok di setup): login OAuth per brand di browser
   pengguna (`login <brand> --klien=<client_secret.json>`, OAuth client "Desktop app"; klien disimpan sekali di

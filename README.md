@@ -102,6 +102,9 @@ frame + audisi suara, meminta persetujuan naskah sebelum memakai kredit, lalu me
 Perintah mesin (dari `<workspace>/Engine`): `npm run check`, `voice`, `render`, `mg4`, `html`, `edit`, `sound`, `qa`, `posting`, `thumbnail`, `compress`,
 `export`, `drive`, `tiktok`, `instagram`, `youtube`, `jadwal`, `voices`, `brand`, `selftest`. Rincian: [engine/README.md](engine/README.md).
 
+Pemeriksaan sebelum push (pengembang plugin): `bin/ci-lokal.sh` menjalankan langkah CI di salinan bersih commit
+terakhir; `bin/ci-lokal.sh --pasang-hook` membuatnya jalan otomatis setiap `git push` (push batal bila gagal).
+
 ## Struktur
 ```
 content-creator/            (plugin ini)
