@@ -216,7 +216,7 @@ npm run selftest -- --real-voice                   # + suara ElevenLabs sungguha
 ## 7. Profil brand (sendiri atau dibagikan dalam tim)
 
 ```bash
-npm run brand -- new tokobaju --name="Toko Baju" --left="TOKO BAJU" --voice=NamaVoice --style=komik
+npm run brand -- new tokobaju --style=komik --name="Toko Baju" --left="TOKO BAJU" --voice=NamaVoice
 npm run brand -- list
 ```
 Lengkapi `Brands/<slug>/brand.md` + `MOTION.md` lewat skill `brand-intake` (cukup minta ke Claude: "set up my brand").

@@ -1,8 +1,10 @@
-// Mesin edit footage berbasis STYLE (bukan brand): footage talking-head -> video sesuai style (mis. ngobrol), kanvas
+// Mesin edit footage: footage -> video sesuai JENIS footage (style edit: ngobrol, siniar, layar, kilas), kanvas
 // edit.json "format" (bawaan 9:16 1080x1920; 16:9 1920x1080 untuk YouTube/video panjang, 4:5, 1:1).
 //
-//   npm run edit -- <nama> --new --style=ngobrol --input=/path/a.mov[,b.mov] [--brand=<slug>]
+//   npm run edit -- <nama> --new [--jenis=ngobrol|siniar|layar|kilas] --input=/path/a.mov[,b.mov] [--brand=<slug>]
 //        proyek baru: footage disalin ke Projects/<nama>/assets/raw/, dibuat Projects/<nama>/edit.json
+//        --jenis = jenis footage per proyek (bicara, podcast, rekaman layar, montase); bawaan = style aktif brand bila
+//        style itu style edit, selain itu ngobrol. Identitas (watermark, CTA, voice) tetap dari brand.
 //   npm run edit -- <nama> --analyze [--estimate]   (--estimate: hanya perkiraan menit Speech to Text, gratis)
 //        normalisasi (30 fps tetap, HDR->SDR, audio 48 kHz) + transkrip per kata (ElevenLabs Scribe) + analisis wajah,
 //        gerak, cahaya, noise -> Projects/<nama>/edit/konteks.md (dibaca agent) + kerangka "sentences" di edit.json
@@ -33,7 +35,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cli, DIRS, ENGINE, FORMATS, P, ROOT, archiveResult, bps, deepMerge, duration, encodeFor, listStyles, loadStyle, normFormat, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
+import { cli, DIRS, ENGINE, FORMATS, P, ROOT, archiveResult, bps, brandStyle, deepMerge, duration, encodeFor, listStyles, loadStyle, normFormat, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
 import { activityIn, beatSlots, pickMoments, screenRanges, splitSlots, topWindows, zoomBox, zoomKeys } from "./edit_plan.mjs";
 
 const { pos, opt, has } = cli();
@@ -58,7 +60,9 @@ const editStyle = (name) => {
 
 // ---------------------------------------------------------------- proyek baru
 if (has("new")) {
-  const est = editStyle(opt("style") ?? "ngobrol"), style = est.slug;
+  if (opt("style") !== undefined) throw new Error("--style untuk edit footage diganti --jenis=<ngobrol|siniar|layar|kilas> (style animasi brand diatur lewat npm run brand -- style)");
+  const bs = opt("brand") ? brandStyle(opt("brand")) : null;
+  const est = editStyle(opt("jenis") ?? (bs && loadStyle(bs).kind === "edit" ? bs : "ngobrol")), style = est.slug;
   const inputs = (opt("input") ?? "").split(",").filter(Boolean);
   if (!inputs.length) throw new Error("--input=<footage.mp4>[,<footage2.mov>] wajib");
   const raw = path.join(paths.dir, "assets", "raw");
@@ -110,7 +114,7 @@ if (has("new")) {
 }
 
 const plan = readJson(planFile, null);
-if (!plan) throw new Error(`Belum ada ${path.relative(ROOT, planFile)}: npm run edit -- ${name} --new --style=<style> --input=<footage>`);
+if (!plan) throw new Error(`Belum ada ${path.relative(ROOT, planFile)}: npm run edit -- ${name} --new --jenis=<jenis> --input=<footage>`);
 const S = editStyle(plan.style ?? "ngobrol");
 // kanvas (v0.8): edit.json "format"; 9:16 = perilaku lama persis
 const CV = FORMATS[normFormat(plan.format)], CW = CV.w, CH = CV.h, ASP = CW / CH, LAND = CW > CH, V916 = CV.format === "9:16";

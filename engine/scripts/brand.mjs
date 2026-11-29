@@ -1,21 +1,38 @@
 // Profil brand: buat, lihat, dan bagikan ke anggota tim (suara & gaya brand tetap sama siapa pun pembuatnya).
 //
 //   npm run brand -- list
-//   npm run brand -- new <slug> [--name="Nama Brand"] [--left="TEKS KIRI"] [--right="TEKS KANAN"] [--voice=<voice>] [--style=<style>]
-// Brand = identitas (nama, brand pojok, logo, warna brand, CTA, penutup, voice, kamus). Rasa video = STYLE (npm run style);
-// "style" di profil hanya style bawaan yang direkomendasikan, brand tetap boleh memakai style lain.
+//   npm run brand -- new <slug> --style=<style> [--name="Nama Brand"] [--left="TEKS KIRI"] [--right="TEKS KANAN"] [--voice=<voice>]
+//   npm run brand -- style <slug> <style> [--warna=brand|style]   ganti style aktif brand (video berikutnya memakai style ini)
+// Brand = identitas (nama, brand pojok, logo, warna brand, CTA, penutup, voice, kamus). Rasa video = STYLE (npm run style).
+// Satu brand memakai TEPAT SATU style aktif (profile.json "style"); satu style boleh dipakai banyak brand. Tidak ada
+// pilihan style per video, dan mesin tidak mengingat style video lama: video baru selalu memakai style aktif brand.
 //   npm run brand -- pack <slug> [--scenes=a.tsx,b.tsx]   -> Brands/_export/<slug>.brand.tar.gz
 //        isi: Brands/<slug>/ (profile.json, brand.md, MOTION.md, logo/, examples/) + scene Pop khusus brand (opsional)
 //   npm run brand -- unpack <file.brand.tar.gz> [--force]  -> pasang di workspace ini (Brands/<slug>/ + Engine/src/pop/custom/)
 // Paket TIDAK berisi key, token, atau hasil video. Kirim lewat jalur yang Anda percaya (drive tim, repo privat, dsb.).
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { PROFILE, cli, validate, DIRS, ENGINE, ROOT, brandStyle, config, readJson, resolveStyle, run } from "./lib.mjs";
+import { PROFILE, cli, validate, DIRS, ENGINE, ROOT, brandStyle, config, listStyles, loadStyle, readJson, run } from "./lib.mjs";
 
 const { pos, opt, flag } = cli();
 const [cmd, arg] = pos;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CUSTOM = path.join(ENGINE, "src", "pop", "custom");
+const today = () => new Date().toISOString().slice(0, 10);
+const styleList = () => listStyles().map((s) => `${s.slug} (${s.title}, ${s.kind === "edit" ? "edit footage" : `jalur ${s.jalur ?? "html"}`})`).join(", ");
+/** Style sah untuk dipakai brand: slug kanonik; melempar error berisi daftar style bila tidak dikenal. */
+const pickStyle = (name) => {
+  if (!name) throw new Error(`Style wajib (satu brand = satu style aktif). Tersedia: ${styleList()}`);
+  try {
+    return loadStyle(name);
+  } catch {
+    throw new Error(`Style "${name}" tidak ada. Tersedia: ${styleList()}`);
+  }
+};
+const pickWarna = (w) => {
+  if (w !== undefined && !["brand", "style"].includes(w)) throw new Error("--warna=brand | style");
+  return w;
+};
 
 if (cmd === "list" || !cmd) {
   const rows = (existsSync(DIRS.brands) ? readdirSync(DIRS.brands) : [])
@@ -30,6 +47,8 @@ if (cmd === "list" || !cmd) {
   if (!arg || !SLUG.test(arg)) throw new Error("Slug wajib: huruf kecil/angka/minus, mis. npm run brand -- new tokobaju");
   const dir = path.join(DIRS.brands, arg);
   if (existsSync(path.join(dir, "profile.json"))) throw new Error(`Brand ${arg} sudah ada`);
+  const st = pickStyle(opt("style"));
+  const warna = pickWarna(opt("warna"));
   mkdirSync(path.join(dir, "logo"), { recursive: true });
   mkdirSync(path.join(dir, "examples"), { recursive: true });
   const el = config().elevenlabs ?? {};
@@ -37,13 +56,35 @@ if (cmd === "list" || !cmd) {
     nama: opt("name") ?? arg,
     brand: { left: opt("left") ?? "", right: opt("right") ?? "" },
     voice: { voice: opt("voice") ?? el.voice ?? "George", model: el.model ?? "eleven_v4", stability: el.stability ?? 0.7, similarityBoost: el.similarityBoost ?? 0.5, seed: el.seed ?? 4242 },
-    style: opt("style") ? (resolveStyle(opt("style")) ?? (() => { throw new Error(`Style ${opt("style")} tidak ada (npm run style -- list)`); })()) : null,
+    style: st.slug,
+    ...(warna ? { warna } : {}),
     pronounce: {},
     asrAlias: {},
-    catatan: [`${new Date().toISOString().slice(0, 10)}: profil dibuat`],
+    catatan: [`${today()}: profil dibuat (style ${st.slug})`],
   };
   writeFileSync(path.join(dir, "profile.json"), JSON.stringify(prof, null, 2) + "\n");
   console.log(`Dibuat: ${path.relative(ROOT, dir)}/ (profile.json, logo/, examples/). Lengkapi brand.md + MOTION.md lewat skill brand-intake.`);
+} else if (cmd === "style") {
+  const file = path.join(DIRS.brands, arg ?? "", "profile.json");
+  if (!arg || !existsSync(file)) throw new Error("Pemakaian: npm run brand -- style <brand> <style> [--warna=brand|style] (brand: npm run brand -- list)");
+  const prof = readJson(file, {});
+  const lama = brandStyle(arg);
+  if (!pos[2]) {
+    console.log(`Style aktif brand ${arg}: ${lama ?? "(belum ada)"}${prof.warna ? ` · warna ${prof.warna}` : ""}\nGanti: npm run brand -- style ${arg} <style>. Tersedia: ${styleList()}`);
+    process.exit(0);
+  }
+  const st = pickStyle(pos[2]);
+  const warna = pickWarna(opt("warna"));
+  const next = { ...prof, style: st.slug };
+  if (warna) next.warna = warna;
+  else if (lama !== st.slug) delete next.warna; // warna pasangan lama tidak dibawa ke style baru
+  const berubah = lama !== st.slug || prof.warna !== next.warna;
+  if (berubah) next.catatan = [...(prof.catatan ?? []), `${today()}: style ${lama ?? "-"} -> ${st.slug}${next.warna ? ` (warna ${next.warna})` : ""}`];
+  const masalah = validate(next, PROFILE);
+  if (masalah.length) throw new Error(`Profil ${arg} tidak sesuai skema setelah diganti:\n- ${masalah.join("\n- ")}`);
+  if (berubah) writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
+  const jalan = st.kind === "edit" ? "npm run edit" : st.jalur === "sinema" ? "npm run sinema" : st.jalur === "Pop" ? "npm run render (Pop)" : st.jalur === "mg4" ? "npm run mg4" : "npm run new";
+  console.log(berubah ? `Brand ${arg}: style ${lama ?? "-"} -> ${st.slug}${next.warna ? ` · warna ${next.warna}` : ""}. Video berikutnya memakai style ini (${jalan}); video lama tidak diubah.` : `Brand ${arg} sudah memakai style ${st.slug}.`);
 } else if (cmd === "pack") {
   if (!arg || !existsSync(path.join(DIRS.brands, arg, "profile.json"))) throw new Error(`Brand tidak ada: Brands/${arg}/profile.json`);
   const scenes = (opt("scenes") ?? "").split(",").filter(Boolean);
@@ -83,5 +124,5 @@ if (cmd === "list" || !cmd) {
   rmSync(stage, { recursive: true, force: true });
   console.log(`Terpasang: Brands/${meta.slug}/${n ? ` + ${n} scene Pop` : ""}. Pakai di naskah: profile: ${meta.slug}${n ? " (jalankan npm run typecheck)" : ""}`);
 } else {
-  throw new Error("Perintah: list | new <slug> | pack <slug> [--scenes=a.tsx] | unpack <file> [--force]");
+  throw new Error("Perintah: list | new <slug> --style=<style> | style <slug> [<style>] | pack <slug> [--scenes=a.tsx] | unpack <file> [--force]");
 }

@@ -57,10 +57,18 @@ export const loadStyle = (name) => {
   }
   return st;
 };
-/** Style bawaan brand (rekomendasi, bukan kunci): profile.style, atau profile.visual.style lama bila cocok dengan alias. */
-export const brandStyle = (slug) => {
-  const p = brandProfile(slug);
-  return resolveStyle(p?.style) ?? resolveStyle(p?.visual?.style) ?? null;
+/** Style aktif brand (profile.json "style"), atau null bila brand belum punya style. Satu brand = satu style aktif;
+ *  ganti lewat `npm run brand -- style <brand> <style>`. Video baru selalu memakai style aktif saat itu. */
+export const brandStyle = (slug) => resolveStyle(brandProfile(slug)?.style) ?? null;
+/** Warna brand atau warna style untuk pasangan brand+style aktif (profile.json "warna"; bawaan dari style.json). */
+export const brandWarna = (slug) => brandProfile(slug)?.warna ?? null;
+/** Tolak opsi per video yang sekarang diatur di brand (mis. --style, --warna). */
+export const rejectPerVideo = (argv, keys, brand = "<brand>") => {
+  const hit = keys.find((k) => argv.some((a) => a === `--${k}` || a.startsWith(`--${k}=`)));
+  if (hit)
+    throw new Error(
+      `--${hit} per video sudah tidak dipakai: satu brand memakai satu style aktif. Ganti style brand: npm run brand -- style ${brand} <style>${hit === "warna" ? " --warna=brand|style" : ""} (daftar: npm run style -- list)`,
+    );
 };
 
 // Tema kit HTML = bawaan kit < style.theme < identitas brand (< warna brand bila warna = "brand").

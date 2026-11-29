@@ -59,7 +59,7 @@ export function podcastTest({ npm, rows, step, keep, sampleAudio }) {
   run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc=s=1920x1080:r=30:d=${dur + 0.7}`, "-i", convWav, "-af", "adelay=700:all=1,highpass=f=120,volume=1.1", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", camB]);
 
   // 2) podcast multi-kamera: sinkron dari suara, pembicara dari transkrip, kamera per pembicara, nama pembicara
-  npm("podcast: proyek baru (style siniar, 3 kamera, 2 pembicara)", "edit", [NP, "--new", "--style=siniar", "--speakers=2", "--multicam", `--input=${wide},${camA},${camB}`, "--force"]);
+  npm("podcast: proyek baru (style siniar, 3 kamera, 2 pembicara)", "edit", [NP, "--new", "--jenis=siniar", "--speakers=2", "--multicam", `--input=${wide},${camA},${camB}`, "--force"]);
   npm("podcast: perkiraan kuota transkrip (gratis)", "edit", [NP, "--analyze", "--estimate"]);
   row("podcast: tanpa kredit (sidecar + kamera tambahan)", /Perkiraan Speech to Text: 0\.0 menit/.test(step.last), step.last.split("\n").at(-1));
   npm("podcast: analisis (sinkron kamera + pembicara)", "edit", [NP, "--analyze"]);
@@ -85,7 +85,7 @@ export function podcastTest({ npm, rows, step, keep, sampleAudio }) {
   const wideNoSpk = path.join(raw, "lebar2.mp4");
   run("ffmpeg", ["-v", "error", "-y", "-i", wide, "-c", "copy", wideNoSpk]);
   writeFileSync(wideNoSpk.replace(/\.mp4$/, ".words.json"), JSON.stringify(conv.map(({ w, s, e }) => ({ w, s, e }))));
-  npm("diarisasi: proyek baru (2 pembicara, tanpa label)", "edit", [ND, "--new", "--style=siniar", "--speakers=2", `--input=${wideNoSpk}`, "--force"]);
+  npm("diarisasi: proyek baru (2 pembicara, tanpa label)", "edit", [ND, "--new", "--jenis=siniar", "--speakers=2", `--input=${wideNoSpk}`, "--force"]);
   npm("diarisasi: analisis lokal (resemblyzer)", "edit", [ND, "--analyze"]);
   const dw = json(path.join(pd.work, "edit", "src1.words.json"), { words: [] }).words;
   const same = dw.filter((w, i) => conv[i] && w.spk === conv[i].truth).length, swap = dw.filter((w, i) => conv[i] && w.spk && w.spk !== conv[i].truth).length;

@@ -35,7 +35,7 @@ vlog/montase dengan style Kilas, `[--music=file] [--narasi=ai]`; B-roll `--broll
 1. Suara dulu, visual mengikuti suara, lalu SFX, baru render. Jangan memperlambat suara; panjang video diatur lewat naskah.
 2. Satu voice untuk satu video; brand berulang memakai profil `Brands/<slug>/profile.json` (`profile:` di frontmatter).
 3. Visual lewat salah satu jalur: A Pop (`npm run render`), B motion-graphics-v4 (`npm run mg4`, butuh skill Anthropic
-   terpasang), C HTML motion-graphics-skills (`npm run new -- <nama> --style=<style>` + `npm run produce`). Baca `STYLE.md`
+   terpasang), C HTML motion-graphics-skills (`npm run new -- <nama>` dengan style aktif brand + `npm run produce`; ganti style: `npm run brand -- style <brand> <style>`). Baca `STYLE.md`
    style itu dan `Brands/<slug>/MOTION.md` (bila ada) sebelum mendesain. Selera visual dicatat per style (`npm run style -- selera`).
    Kanvas ditanya per video: jalur C dan edit footage langsung dalam 9:16, 16:9, 4:5, atau 1:1 (`--format=`); jalur A/B 9:16 + `npm run export`.
 4. Wajib preview + cek tata letak + `npm run qa` lolos sebelum diserahkan; `npm run posting` menghasilkan thumbnail (sampul khusus dari `posting/thumbnail.json`, 3 varian berpemicu psikologis yang jujur) + caption.

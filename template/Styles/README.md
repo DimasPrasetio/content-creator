@@ -21,8 +21,8 @@ npm run style -- show <style>                                 # isi, STYLE.md, s
 npm run style -- new <slug> --title="Nama" [--dari=<style>]   # style baru (kosong / turunan)
 npm run style -- save <proyek> <slug> --title="Nama"          # simpan rasa video yang sudah jadi
 npm run style -- selera <style> "<catatan>"                   # catat selera
-npm run new -- <nama> --style=<style> [--warna=brand|style]   # pakai di video animasi (jalur HTML)
-npm run edit -- <nama> --new --style=<style> --input=<file>   # pakai di edit footage
+npm run brand -- style <brand> <style> [--warna=brand|style]  # pasang ke brand (satu style aktif per brand)
+npm run edit -- <nama> --new --jenis=<style edit> --input=<file>  # jenis footage per proyek edit
 ```
 
 Sumber style baru: video referensi (dibedah), video yang sudah jadi (`save`), obrolan + contoh frame, atau

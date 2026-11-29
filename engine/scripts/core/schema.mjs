@@ -49,6 +49,7 @@ export const PROFILE = {
     handle: { type: S },
     bahasa: { type: S },
     style: { type: S, required: true },
+    warna: { type: S, enum: ["brand", "style"] },
     brand: { type: "object", keys: { left: { type: S }, right: { type: S } } },
     watermark: { type: [S, "object", "null"] },
     catatan: { type: "array", of: { type: S } },

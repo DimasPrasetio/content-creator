@@ -1,37 +1,41 @@
 // Siapkan proyek jalur C (HTML) dari kit standar + STYLE (rasa) + identitas brand, supaya per video cukup menulis html/scenes.js.
-// Pemakaian: npm run new -- <nama> [--style=<slug>] [--warna=brand|style] [--brand=<slug>] [--format=9:16|16:9|4:5|1:1]
-//                            [--bab=tanpa|label|kartu] [--scenes=N] [--refresh-kit]
+// Pemakaian: npm run new -- <nama> [--brand=<slug>] [--format=9:16|16:9|4:5|1:1] [--bab=tanpa|label|kartu] [--scenes=N] [--refresh-kit]
+//   - style: SELALU style aktif brand (profile.json "style", warna dari profile "warna" atau bawaan style). Tidak ada
+//            --style per video; ganti style brand: npm run brand -- style <brand> <style>. Video lama tidak diingat.
 //   - format: kanvas asli (bawaan 9:16; 16:9 = YouTube/landscape, 4:5 & 1:1 = feed), dicatat di storyboard "format"
 //   - bab: tampilan bab dari "> bab: <judul>" di naskah (tanpa = tidak tampil; label = label atas; kartu = label + kartu judul)
-//   - style: --style, lalu "style" di storyboard.json, lalu style bawaan brand (profile.json "style"); daftar: npm run style -- list
 //   - tema:  kit bawaan < style.theme < identitas brand (watermark, mark, CTA, penutup, ui) < warna brand (bila warna = brand)
-//            tanpa style: kit bawaan < Brands/<slug>/theme.json (perilaku lama)
+//            brand tanpa style (mis. "umum"): kit bawaan < Brands/<slug>/theme.json
 //   - kit:   index.html, kit.css, kit-core.js, kit-camera.js, kit-run.js (+ cap brand theme.ui.stamp) disalin ke Projects/<nama>/html/ (proyek tetap utuh walau kit berubah)
 //   - jumlah scene dari script.md (atau --scenes=N); scenes.js & storyboard.json yang sudah ada tidak ditimpa (style/warna dicatat)
 //   - --refresh-kit: hanya salin ulang file kit + theme.js (mis. setelah tema brand/style diubah)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { cli, DIRS, ENGINE, NAME_RE, P, ROOT, brandOf, brandStyle, kitTheme, loadStyle, normFormat, parseScript, readJson } from "./lib.mjs";
+import { cli, DIRS, ENGINE, NAME_RE, P, ROOT, brandOf, brandStyle, brandWarna, kitTheme, loadStyle, normFormat, parseScript, readJson, rejectPerVideo } from "./lib.mjs";
 
-const { pos, opt, flag } = cli();
+const { args, pos, opt, flag } = cli();
 const name = pos[0];
-if (!name || !NAME_RE.test(name)) throw new Error("Pemakaian: npm run new -- YYYYMMDD-NN-slug [--style=<slug>] [--warna=brand|style] [--brand=<slug>]");
+if (!name || !NAME_RE.test(name)) throw new Error("Pemakaian: npm run new -- YYYYMMDD-NN-slug [--brand=<slug>] [--format=..] [--bab=..]");
 const p = P(name);
 const brand = opt("brand", brandOf(name));
+rejectPerVideo(args, ["style", "warna"], brand);
 const KIT = path.join(ENGINE, "kit", "html");
 for (const d of [p.html, path.join(p.dir, "posting"), p.assets]) mkdirSync(d, { recursive: true });
 
-// 1) style + tema
+// 1) style aktif brand + tema
 const sbOld = readJson(p.storyboard, null);
-const styleName = opt("style") ?? sbOld?.style ?? brandStyle(brand);
+const styleName = brandStyle(brand);
 if (styleName) {
   const st = loadStyle(styleName);
   if ((st.jalur ?? "html") !== "html")
-    throw new Error(`Style "${st.slug}" memakai jalur ${st.jalur} (bukan HTML): ${st.jalur === "Pop" ? "storyboard \"composition\": \"Pop\" lalu npm run render" : st.kind === "edit" ? "npm run edit" : "lihat STYLE.md style itu"}`);
+    throw new Error(
+      `Brand ${brand} memakai style "${st.slug}" (jalur ${st.jalur}), bukan jalur HTML: ${st.jalur === "Pop" ? "storyboard \"composition\": \"Pop\" lalu npm run render" : st.jalur === "sinema" ? "npm run sinema" : st.kind === "edit" ? "npm run edit" : "lihat STYLE.md style itu"}` +
+        ` (atau ganti style brand: npm run brand -- style ${brand} <style>)`,
+    );
 }
 const brandTheme = path.join(DIRS.brands, brand, "theme.json");
-if (!styleName && !existsSync(brandTheme)) console.warn(`  !     belum ada style maupun ${path.relative(ROOT, brandTheme)}: pakai tema bawaan kit (pilih style: npm run style -- list)`);
-const { theme, style, warna, sumber } = kitTheme({ brand, style: styleName, warna: opt("warna") ?? sbOld?.warna });
+if (!styleName && !existsSync(brandTheme)) console.warn(`  !     brand ${brand} belum punya style maupun ${path.relative(ROOT, brandTheme)}: pakai tema bawaan kit (npm run brand -- style ${brand} <style>)`);
+const { theme, style, warna, sumber } = kitTheme({ brand, style: styleName, warna: brandWarna(brand) });
 // cap/segel brand untuk kit kamera (theme.ui.stamp = path relatif ke Brands/<slug>/) -> html/stamp.<ext>
 if (theme.ui?.stamp) {
   const src = path.join(DIRS.brands, brand, theme.ui.stamp);
@@ -51,7 +55,7 @@ console.log(`  OK    kit + ${style ? `style ${style} (warna ${warna}) + brand ${
 const format = normFormat(opt("format") ?? sbOld?.format ?? "9:16");
 const bab = opt("bab") ?? sbOld?.bab ?? "tanpa";
 if (!["tanpa", "label", "kartu"].includes(bab)) throw new Error(`--bab=${bab} tidak dikenal (tanpa | label | kartu)`);
-// catat style/format/bab di storyboard yang sudah ada (thumbnail & refresh memakai tema yang sama)
+// catat style/format/bab di storyboard proyek ini (thumbnail proyek ini memakai tema yang sama)
 if (sbOld && ((style && (sbOld.style !== style || sbOld.warna !== warna)) || (sbOld.format ?? "9:16") !== format || (sbOld.bab ?? "tanpa") !== bab))
   writeFileSync(p.storyboard, JSON.stringify({ ...sbOld, ...(style ? { style, warna } : {}), format, bab }, null, 2) + "\n");
 if (format !== "9:16") console.log(`  OK    kanvas ${format}${bab !== "tanpa" ? ` · bab: ${bab}` : ""}`);

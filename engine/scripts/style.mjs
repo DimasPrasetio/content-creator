@@ -1,4 +1,4 @@
-// Style = rasa video (bukan brand). Brand mana pun & jenis video apa pun boleh memakai style mana pun.
+// Style = rasa video (bukan brand). Satu style boleh dipakai banyak brand; satu brand memakai SATU style aktif (npm run brand -- style).
 //
 //   npm run style -- list                                   daftar style (bawaan plugin + milik Anda di Styles/)
 //   npm run style -- show <style>                           isi style (gabungan), STYLE.md, selera terakhir
@@ -37,7 +37,7 @@ if (!cmd || cmd === "list") {
     sumber: s.sources.join("+"), alias: s.aliases.join(", "),
   }));
   rows.length ? console.table(rows) : console.log("Belum ada style. Buat: npm run style -- new <slug> --title=\"Nama\"");
-  console.log("Pakai: animasi -> npm run new -- <nama> --style=<style> [--warna=brand|style] · edit footage -> npm run edit -- <nama> --new --style=<style>");
+  console.log("Pakai: pasang ke brand -> npm run brand -- style <brand> <style> [--warna=brand|style] · edit footage -> npm run edit -- <nama> --new --jenis=<style edit>");
 } else if (cmd === "show") {
   const s = loadStyle(a1);
   const { dirs, sources, home, ...json } = s;
@@ -77,7 +77,7 @@ if (!cmd || cmd === "list") {
   if (!existsSync(path.join(dir, "STYLE.md")))
     writeFileSync(path.join(dir, "STYLE.md"), `# Style: ${title} (\`${a1}\`)\n\n## Rasa\n(2-3 kata rasa, untuk video seperti apa)\n\n## Cara menyusun\n(struktur scene, tipografi, warna, gerak, musik/SFX, yang dilarang)\n\n## Sumber\n(video referensi / video jadi / moodboard yang menjadi dasar style ini)\n`);
   writeFileSync(path.join(dir, "selera.md"), seleraHead(title) + `- ${today()} · style dibuat${opt("dari") ? ` dari ${opt("dari")}` : ""}\n`);
-  console.log(`Dibuat: ${rel(dir)}/ (style.json, STYLE.md, selera.md, examples/). Isi STYLE.md, lalu pakai --style=${a1}`);
+  console.log(`Dibuat: ${rel(dir)}/ (style.json, STYLE.md, selera.md, examples/). Isi STYLE.md, lalu pasang ke brand: npm run brand -- style <brand> ${a1}`);
 } else if (cmd === "save") {
   const name = resolveName(a1);
   const slug = a2;
@@ -120,7 +120,7 @@ if (!cmd || cmd === "list") {
   if (!existsSync(path.join(dir, "STYLE.md")))
     writeFileSync(path.join(dir, "STYLE.md"), `# Style: ${title} (\`${slug}\`)\n\nDisimpan dari ${sumber}. Contoh: \`examples/\`.\n\n## Rasa\n(diisi agent: 2-3 kata rasa, cocok untuk video seperti apa)\n\n## Cara menyusun\n(diisi agent dari proyek itu: struktur scene, label bab, tipografi, warna & perannya, gerak, subtitle, musik/SFX, larangan)\n`);
   writeFileSync(path.join(dir, "selera.md"), seleraHead(title) + `- ${today()} · ${name} · disimpan sebagai style ${title}\n`);
-  console.log(`Style ${title} (${slug}) disimpan dari ${sumber} -> ${rel(dir)}/ (${ex.length} contoh). Lengkapi STYLE.md, lalu pakai --style=${slug}`);
+  console.log(`Style ${title} (${slug}) disimpan dari ${sumber} -> ${rel(dir)}/ (${ex.length} contoh). Lengkapi STYLE.md, lalu pasang ke brand: npm run brand -- style <brand> ${slug}`);
 } else if (cmd === "selera") {
   const s = loadStyle(a1);
   const text = pos.slice(2).join(" ").trim();

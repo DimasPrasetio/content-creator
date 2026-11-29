@@ -175,7 +175,7 @@ const raw = path.join(ENGINE, "work", "_edit-sample");
 mkdirSync(raw, { recursive: true });
 run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30", "-i", SAMPLE_AUDIO, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", path.join(raw, "footage.mp4")]);
 copyFileSync(SAMPLE_AUDIO.replace(/\.mp3$/, ".align.json"), path.join(raw, "footage.words.json"));
-npm("edit: proyek baru (style ngobrol lewat alias narration)", "edit", [NE, "--new", "--style=narration", `--input=${path.join(raw, "footage.mp4")}`, "--force"]);
+npm("edit: proyek baru (jenis ngobrol lewat alias narration)", "edit", [NE, "--new", "--jenis=narration", `--input=${path.join(raw, "footage.mp4")}`, "--force"]);
 npm("edit: normalisasi + analisis konteks", "edit", [NE, "--analyze"]);
 // aset AI (Higgsfield) lewat CLI tiruan: perkiraan biaya, batas kredit, unduh, cache -> klip penuh di kalimat ketiga
 process.env.HIGGSFIELD_BIN = path.join(ENGINE, "scripts", "stub", "higgsfield.mjs");
@@ -227,6 +227,13 @@ rmSync(raw, { recursive: true, force: true });
   const saved = JSON.parse(existsSync(path.join(SS, "style.json")) ? readFileSync(path.join(SS, "style.json"), "utf8") : "{}");
   rows.push({ langkah: "style: hasil simpan tanpa identitas brand", hasil: saved.theme?.fonts?.head === "Uji Head" && !("watermark" in (saved.theme ?? {})) && saved.title === "Uji Simpan" ? "LULUS" : "GAGAL", detik: 0, catatan: "Styles/<slug>/style.json" });
   npm("style: catat selera (nama tampilan)", "style", ["selera", "Uji Simpan", "contoh catatan selera"]);
+  // satu brand = satu style aktif: ganti style brand, video berikutnya ikut style baru (tanpa --style per video)
+  npm("style: ganti style brand (npm run brand -- style)", "brand", ["style", "zz-selftest-brand", "zz-selftest-simpan", "--warna=style"]);
+  const prof2 = JSON.parse(readFileSync(path.join(BR, "profile.json"), "utf8"));
+  npm("style: proyek memakai style brand yang baru", "new", [NS, "--refresh-kit"]);
+  const sb2 = JSON.parse(existsSync(ps.storyboard) ? readFileSync(ps.storyboard, "utf8") : "{}");
+  const okSwitch = prof2.style === "zz-selftest-simpan" && prof2.warna === "style" && /style zz-gaya-lama -> zz-selftest-simpan|style zz-selftest-gaya -> zz-selftest-simpan/.test(String(prof2.catatan ?? "")) && sb2.style === "zz-selftest-simpan" && sb2.warna === "style";
+  rows.push({ langkah: "style: brand ganti style, video baru ikut", hasil: okSwitch ? "LULUS" : "GAGAL", detik: 0, catatan: `profil ${prof2.style}/${prof2.warna ?? "-"} · storyboard ${sb2.style ?? "-"}/${sb2.warna ?? "-"}` });
   if (!keep) cleanStyle();
 }
 
@@ -283,7 +290,7 @@ ${lines.map((l, i) => `scene(${i});\n{ const s = ${i}; big(540, 420, "${l.key.to
   mkdirSync(raw2, { recursive: true });
   run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30", "-i", SAMPLE_AUDIO, "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", path.join(raw2, "footage.mp4")]);
   copyFileSync(SAMPLE_AUDIO.replace(/\.mp3$/, ".align.json"), path.join(raw2, "footage.words.json"));
-  npm("edit 16:9: proyek baru", "edit", [NE2, "--new", "--style=ngobrol", "--format=16:9", `--input=${path.join(raw2, "footage.mp4")}`, "--force"]);
+  npm("edit 16:9: proyek baru", "edit", [NE2, "--new", "--jenis=ngobrol", "--format=16:9", `--input=${path.join(raw2, "footage.mp4")}`, "--force"]);
   npm("edit 16:9: analisis", "edit", [NE2, "--analyze"]);
   const ej2 = path.join(pe2.dir, "edit.json");
   if (existsSync(ej2)) {

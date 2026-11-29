@@ -5,7 +5,7 @@ Kit ini membuat video explainer "papan tulis" (bawaan 1080×1920; juga 16:9, 4:5
 menulis `html/scenes.js`.
 
 ```
-npm run new -- <nama> [--style=<style>] [--warna=brand|style] [--format=16:9|4:5|1:1] [--bab=label|kartu]
+npm run new -- <nama> [--brand=<slug>] [--format=16:9|4:5|1:1] [--bab=label|kartu]
                                    # folder + kit + theme.js + kerangka scenes.js & storyboard.json
 npm run produce -- <nama> --draft  # contoh frame (tanpa kredit) -> preview/draft/board.png
 npm run produce -- <nama>          # voice -> cek cue -> sound -> preview -> render paralel -> QA ‖ posting
@@ -119,10 +119,10 @@ Tema: `markImage: true` = `mark()`/`closing()` memakai logo `watermark.image` (t
 `disclaimer` = teks disclaimer brand. Keduanya termasuk identitas brand (`Brands/<slug>/theme.json`).
 
 ## Tema = kit < style < identitas brand (< warna brand)
-`html/theme.js` dibuat `npm run new` dari: `theme.default.json` → `theme` milik **style** (`--style`, `"style"` di storyboard,
-atau style bawaan brand di `profile.json`) → **identitas brand** dari `Brands/<slug>/theme.json` (`watermark`, `mark`,
-`cta`, `closing`, `ui`, `storyboard.closingSfx`) → `colors` brand bila `warna` = `brand` (bawaan dari style; `--warna=style`
-= palet style). Tanpa style: `theme.default.json` + seluruh `Brands/<slug>/theme.json` (cara lama). Kunci di bawah boleh
+`html/theme.js` dibuat `npm run new` dari: `theme.default.json` → `theme` milik **style aktif brand** (`"style"` di
+`Brands/<slug>/profile.json`, diganti dengan `npm run brand -- style`) → **identitas brand** dari `Brands/<slug>/theme.json` (`watermark`, `mark`,
+`cta`, `closing`, `ui`, `storyboard.closingSfx`) → `colors` brand bila `warna` = `brand` (`warna` di profil brand; kosong =
+bawaan style, `style` = palet style). Tanpa style: `theme.default.json` + seluruh `Brands/<slug>/theme.json` (cara lama). Kunci di bawah boleh
 ditulis di style maupun brand; brand idealnya hanya berisi identitas + `colors`.
 `layout` ("aman" bawaan = zona aman TikTok, "penuh" = tata letak lama) · `timing` {lead, crossfade} · `colors` (bg, grid, panel, track, text, dim, accent, accent2, info, ok, warn, bad, extra) · `fonts` (head, body, mono) · `stroke` ·
 `progress` · `label.text` · `glow` · `highlight` {bg, fg} · `subtitle` {said, unsaid, key} · `watermark` {parts: [[teks, warna]], opacity, size (px, bawaan 36; thumbnail ikut diskalakan); atau `image` (logo, path relatif ke `Brands/<slug>/`, PNG transparan untuk latar gelap; disalin `npm run new` ke `html/watermark.*`, `size` = tinggi px, bawaan 40; thumbnail memakai `mark` teks)}

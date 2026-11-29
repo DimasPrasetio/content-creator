@@ -126,7 +126,8 @@ Urutan hulu ke hilir: **jenis pekerjaan → format → style → brand → sisan
    gambar/moodboard, website → `References/`). Jangan menanyakan nama mesin/jalur.
 4. **Brand (identitas)** — brand mana (profil di `Brands/`), atau tanpa brand / brand baru? **Brand pojok atas** (wajib
    setiap video, `CLAUDE.md` langkah 0) kiri/kanan, boleh kosong; nilai profil hanya rekomendasi. Warna: ikut **warna
-   brand** atau **warna style** (`--warna=brand|style`; rekomendasi = `warna` di style). Voice ikut brand.
+   brand** atau **warna style** (disetel per brand: `npm run brand -- style <brand> <style> --warna=brand|style`;
+   rekomendasi = `warna` di style). Voice ikut brand.
 5. **Tujuan & pesan** — untuk apa (jualan, launch produk, edukasi, branding, rekrutmen, pengumuman, milestone)?
    Satu pesan yang harus diingat?
 6. **Penonton** — siapa (umur, profesi, masalahnya)? Ini menentukan bahasa, contoh, hook, dan suara.
@@ -150,7 +151,8 @@ Tulis", "Bara", "Arsip") agar bisa dipakai brand lain.
 
 **Pakai style yang ada** bila cocok: tunjukkan `examples/` style kandidat (board/scene) dan isi `selera.md`-nya, lalu
 (mode lengkap) buat contoh frame dari naskah pengguna dengan style itu + warna pilihan:
-`npm run new -- <nama> --style=<style> [--warna=brand|style]` → tulis scene hook + satu scene isi di `html/scenes.js` →
+style brand dulu (`npm run brand -- style <brand> <style> [--warna=brand|style]`; satu brand = satu style aktif) →
+`npm run new -- <nama> --brand=<brand> --refresh-kit` → tulis scene hook + satu scene isi di `html/scenes.js` →
 `npm run produce -- <nama> --draft`. Style jalur Pop/mg4 → contoh frame jalur itu (b). Style edit → Mode edit footage.
 
 **Buat style baru** (setiap jalan berakhir di `Styles/<slug>/`: `style.json` + `STYLE.md` + `examples/` + `selera.md`):
@@ -207,7 +209,7 @@ Batasan yang wajib disampaikan: **B** = hanya teks + grafis gambar-kode, teks la
 - Gabungkan kandidat: `.venv/bin/python scripts/board_png.py <out.png> "Label=path.png" ...`, **lihat sendiri**
   (Read tool), kirim ke pengguna (SendUserFile), minta pilihan. Timing contoh = perkiraan, tanpa kredit.
 
-**c. Setel di dalam style** bila hampir cocok: warna (`--warna=brand|style`; B `"palette"`; A token `K` di scene khusus;
+**c. Setel di dalam style** bila hampir cocok: warna (`npm run brand -- style <brand> <style> --warna=brand|style`; B `"palette"`; A token `K` di scene khusus;
 C `theme.colors` style atau warna brand), variasi `layout` B, ritme/transisi A, susunan beat C. Render ulang contoh,
 tunjukkan lagi. Penyetelan yang disukai dan ingin dipakai lagi → simpan ke style (atau style turunan `--dari=`).
 
@@ -276,8 +278,9 @@ profil yang sama lewat `npm run brand -- pack <slug>` → kirim → `npm run bra
 
 ## 5 · Produksi otomatis (tanpa pertanyaan; berhenti hanya bila terhambat)
 
-**Jalur C standar (semua brand):** `npm run new -- <nama> --style=<style> [--warna=brand|style] [--format=16:9|4:5|1:1] [--bab=label|kartu]` (kit HTML + tema
-style + identitas brand + kerangka `scenes.js`/storyboard dari naskah; tanpa `--style` = style bawaan brand) → tulis **hanya** `html/scenes.js` mengikuti aturan timing & kejelasan di
+**Jalur C standar (semua brand):** `npm run new -- <nama> [--format=16:9|4:5|1:1] [--bab=label|kartu]` (kit HTML + tema
+style aktif brand + identitas brand + kerangka `scenes.js`/storyboard dari naskah; tidak ada `--style` per video — ganti
+style brand dengan `npm run brand -- style <brand> <style>`, video berikutnya memakai style baru) → tulis **hanya** `html/scenes.js` mengikuti aturan timing & kejelasan di
 `Engine/kit/html/README.md` (setiap elemen muncul tepat pada katanya, satu fokus per scene, subtitle karaoke) + isi `sfx`
 storyboard + `posting/caption.md` + `posting/thumbnail.json` → `npm run produce -- <nama> --draft` (periksa board) → `npm run produce -- <nama>`
 (voice → cek cue → sound → preview + board → render paralel GPU → QA ‖ posting dalam satu perintah). Brand tanpa
@@ -395,7 +398,7 @@ Format rencana, daftar objek, dan aturannya: `Engine/styles/README.md` (baca dul
    (boleh kosong), nama/istilah khusus yang sering salah dengar (→ `glossary`), aset pendukung (tangkapan layar, foto
    produk → `Projects/<nama>/assets/`). Pengguna memberi video **referensi** gaya baru? Bedah dulu menjadi
    `Styles/<slug>/` (STYLE.md + style.json, angka terukur termasuk color grading), lalu pakai slug itu.
-2. `npm run edit -- <nama> --new --style=<slug> --input=<file1>[,<file2>] [--format=16:9|4:5|1:1]` → `npm run edit -- <nama> --analyze`.
+2. `npm run edit -- <nama> --new [--jenis=<style edit>] --input=<file1>[,<file2>] [--format=16:9|4:5|1:1]` → `npm run edit -- <nama> --analyze`.
    Kanvas hasil mengikuti `format` (bawaan 9:16); footage dipotong mengikuti wajah bila bentuknya berbeda, objek grafis
    ditata ulang untuk kanvas itu (16:9: objek di sisi yang berlawanan dengan wajah).
 3. **Pahami konteks** sebelum memutuskan: baca `Projects/<nama>/edit/konteks.md` dan lihat `edit/kontak-srcN.jpg`
@@ -425,7 +428,7 @@ Mesin edit yang sama dengan style **Siniar** (`siniar`, 16:9, warna netral, tanp
    untuk lower-third (atau tanpa nama) · bentuk rekaman: **satu kamera lebar** (semua orang di satu frame), **kamera per
    orang** (beberapa file + file mana yang suaranya paling bersih), atau **rekaman online** (satu file) · bab (bawaan
    tanpa) · **klip pendek** dari episode ini (ya/tidak, berapa) · style (bawaan Siniar; episode 9:16 hanya bila diminta).
-2. `npm run edit -- <nama> --new --style=siniar --speakers=<2-4> --input=<lebar.mp4>[,<kamA.mp4>,...] [--multicam --audio-src=<N>]`
+2. `npm run edit -- <nama> --new --jenis=siniar --speakers=<2-4> --input=<lebar.mp4>[,<kamA.mp4>,...] [--multicam --audio-src=<N>]`
    (`--multicam` bila beberapa kamera merekam momen yang sama; `--audio-src` = nomor footage dengan suara terbaik,
    bawaan 1). Lalu **perkiraan kuota** `npm run edit -- <nama> --analyze --estimate` (gratis: menit audio untuk Speech
    to Text ElevenLabs; sebut di ringkasan grill-me) → `npm run edit -- <nama> --analyze`.
@@ -450,7 +453,7 @@ Mesin edit yang sama dengan style **Layar** (`layar`, 16:9 bawaan, layar asli ta
    (ditanya per video): `cepat` (dipercepat 2-12x + label "dipercepat Nx", bawaan) · `buang` · `utuh` · **format**
    (16:9 YouTube bawaan; 9:16/4:5/1:1 bila untuk Reels/feed: layar tampil di antara brand pojok dan subtitle, zoom ke area aktif) · judul langkah (ya/tidak) · musik pelan
    (bawaan tanpa) · bab (bawaan tanpa).
-2. `npm run edit -- <nama> --new --style=layar --input=<layar.mp4>[,<wajah.mp4> --facecam=2] [--idle=cepat|buang|utuh] [--narasi=ai] [--format=9:16] [--music=<file>]`
+2. `npm run edit -- <nama> --new --jenis=layar --input=<layar.mp4>[,<wajah.mp4> --facecam=2] [--idle=cepat|buang|utuh] [--narasi=ai] [--format=9:16] [--music=<file>]`
    → `--analyze` (suara sendiri: perkiraan kuota dulu dengan `--estimate`). Kamera wajah disinkron otomatis dari suara.
 3. **Baca `edit/konteks.md`** bagian aktivitas layar (rentang waktu + area yang berubah). Isi `edit.json` per kalimat:
    - zoom otomatis sudah jalan (`"zoom": "auto"`); koreksi bila salah sasaran: `"zoom": [x, y, w, h]` (pecahan 0-1 dari
@@ -471,7 +474,7 @@ Mesin edit yang sama dengan style **Layar** (`layar`, 16:9 bawaan, layar asli ta
    **vlog bicara + B-roll** (rekaman bicara ke kamera + klip sisipan) · **musik** (ditanya per video): file milik pengguna
    (`--music=`; pastikan hak pakainya), musik ElevenLabs (memakai kredit, sebut perkiraan), atau musik sintetis gratis ·
    **format** (9:16 bawaan) · durasi (montase bawaan 30 dtk) · urutan klip: kronologis (bawaan) atau bergiliran · judul.
-2. **Montase** (style Kilas): `npm run edit -- <nama> --new --style=kilas --input=a.mp4,b.mov,... [--music=lagu.mp3] [--duration=30] [--narasi=ai]`
+2. **Montase** (style Kilas): `npm run edit -- <nama> --new --jenis=kilas --input=a.mp4,b.mov,... [--music=lagu.mp3] [--duration=30] [--narasi=ai]`
    → `--analyze` (skor momen per detik: tajam + gerak + wajah; tanpa transkrip, tanpa kredit).
    - Musik ElevenLabs: `npm run music -- <nama> --sec=<durasi> --prompt="instrumental, <suasana>, <tempo>" --yes`
      sebelum `--draft` (tanpa `--music`).
@@ -481,7 +484,7 @@ Mesin edit yang sama dengan style **Layar** (`layar`, 16:9 bawaan, layar asli ta
      board**: buang momen buram/berulang, ganti `src`/`from`, lalu set `"montage": {"auto": false, ...}` agar pilihanmu
      dihormati. `"order": "selang"` untuk bergiliran antar-klip. Judul opsional: `"titles"`.
    - Render + QA (montase musik: cek suara & sinkron dilewati) → posting.
-3. **Vlog bicara + B-roll** (style Ngobrol atau style edit lain): `npm run edit -- <nama> --new --style=ngobrol --input=bicara.mp4 --broll=b1.mp4,b2.mov [--music=lagu.mp3]`
+3. **Vlog bicara + B-roll** (style Ngobrol atau style edit lain): `npm run edit -- <nama> --new --jenis=ngobrol --input=bicara.mp4 --broll=b1.mp4,b2.mov [--music=lagu.mp3]`
    → `--analyze` (konteks.md mendaftar momen terbaik tiap B-roll) → objek `clip` di kalimat yang cocok:
    `{"type": "clip", "file": "assets/broll/01-b1.mp4", "from": <detik momen>, "at": "<kata>", "fit": "full"}` (suara
    tetap dari rekaman bicara) → seperti "Mode edit footage". Musik latar di-duck di bawah suara.
