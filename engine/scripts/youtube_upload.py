@@ -101,7 +101,7 @@ def short(e: Exception) -> str:
         except Exception:  # noqa: BLE001
             pass
         return f"HTTP {status} {reason}: {detail[:200]}".strip()
-    msg = (str(e).splitlines() or [type(e).__name__])[0][:200]
+    msg = (str(e).splitlines() or [""])[0][:200]
     low = msg.lower()
     if any(k in low for k in ("token", "secret", "bearer", "ya29.")):
         return type(e).__name__

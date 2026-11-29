@@ -76,6 +76,7 @@ def write_private(path: Path, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(text)
+    os.chmod(path, 0o600)  # file lama (mis. 0644) ikut dikunci; os.open hanya memberi mode saat membuat
 
 
 def classify(e: Exception) -> str:
@@ -93,7 +94,7 @@ def classify(e: Exception) -> str:
 
 def short(e: Exception) -> str:
     # pesan pustaka kadang memuat potongan respons; ambil baris pertama, buang yang mirip token
-    msg = (str(e).splitlines() or [type(e).__name__])[0][:200]
+    msg = (str(e).splitlines() or [""])[0][:200]
     return f"{type(e).__name__}: {msg}" if msg and "sessionid" not in msg.lower() else type(e).__name__
 
 
