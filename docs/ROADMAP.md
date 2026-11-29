@@ -22,8 +22,8 @@ Disepakati lewat grill-me pada 2026-11-21 (jawaban pengguna dikutip apa adanya):
   bawaan, subtitle, glow, sorotan, progress, label), tempo, musik/SFX, grading & aturan edit, `STYLE.md` (cara menyusun),
   `selera.md` (riwayat selera per style), `examples/`. Opsi `warna`: `brand` (pakai warna brand bila ada) atau `style`.
 - **Brand** (`Brands/<slug>/`) = identitas: nama, brand pojok, logo/watermark, warna brand, CTA, penutup, kamus
-  pelafalan, **voice**, style bawaan (rekomendasi, bukan kunci).
-- Style bisa dipakai brand mana pun dan jenis video apa pun; dibuat dari video referensi, video yang sudah jadi
+  pelafalan, **voice**, **satu style aktif** (sejak 0.13.0; ganti dengan `npm run brand -- style`).
+- Satu style boleh dipakai banyak brand dan jenis video apa pun; dibuat dari video referensi, video yang sudah jadi
   (`npm run style -- save`), obrolan + contoh frame, atau gambar/moodboard/website.
 - Gaya lama → style bernama mudah diingat: **Papan Tulis**, **Bara**, **Arsip**, **Komik**, **Ngobrol** (Papan Tulis,
   Bara, Arsip tetap di workspace pengguna; Komik & Ngobrol ikut plugin).

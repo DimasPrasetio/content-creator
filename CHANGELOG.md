@@ -1,6 +1,27 @@
 # Changelog
 
-## Belum dirilis
+## 0.13.0
+Rapikan arsitektur: perilaku dan keluaran tidak berubah (keluaran `--cek` ketiga platform identik sebelum/sesudah,
+selftest penuh lulus), kecuali model brand-style dan nama opsi yang disebut di bawah.
+- **Model brand-style**: satu brand memakai tepat satu style aktif (`style` wajib di `profile.json`), satu style boleh
+  dipakai banyak brand. Ganti lewat `npm run brand -- style <brand> <style> [--warna=brand|style]` (berlaku untuk video
+  berikutnya, catatan di profil). Tidak ada style per video: `npm run new`/`sinema` menolak `--style`/`--warna`;
+  `npm run edit` memakai `--jenis` (bawaan: style brand bila style edit, selain itu `ngobrol`). `brand -- new` wajib `--style`.
+- **Skema pengaturan** `scripts/core/schema.mjs` (tanpa dependensi) untuk `profile.json`, `style.json`, dan config;
+  dipakai `npm run check`, `npm run brand -- list`, `npm run selftest -- --only=skema`. Rujukan: [docs/SKEMA.md](docs/SKEMA.md).
+- **`lib.mjs` dipecah** ke `scripts/core/` (paths, script, project, brand, style, format, media, tools, args, schema,
+  upload, jadwal); `lib.mjs` tinggal barel sehingga impor lama tetap jalan.
+- **Satu parser argumen** `core/args.mjs` (`cli()`) menggantikan ±27 parser `--kunci=nilai` di tiap skrip.
+- **Modul unggah bersama** `core/upload.mjs`: login per brand, pembantu Python bersaring rahasia, status sesi, jadwal
+  jam lokal, cek berkas, cek unggahan ganda, job & riwayat. `tiktok.mjs`, `instagram.mjs`, `youtube.mjs` kini adaptor
+  tipis; logika jadwal pindah ke `core/jadwal.mjs`. YouTube kini memesan slot jadwal sebelum job ditulis (sama dengan TikTok).
+- **File raksasa dipecah**: `edit.mjs` → `scripts/edit/` (dasar, baru, rencana, sumber, transkrip, analisis; timeline,
+  potong, dan render tetap di `edit.mjs` karena berbagi state), `sinema.mjs` → `scripts/sinema/`, `tiktok_upload.py` →
+  paket `tiktok_unggah/`.
+- **SKILL.md** dari 663 menjadi ±340 baris alur inti; rincian pindah ke `skills/content-creator/references/`
+  (`memilih-style.md`, `produksi.md`, `edit-footage.md`, `higgsfield.md`, `unggah.md`) dan dibaca saat dibutuhkan.
+- `.gitignore` menolak `cookies*.txt`, `client_secret*.json`, `.env`, `*.log`. **CI GitHub Actions** ringan:
+  `node --check`, `py_compile`, `tsc --noEmit`, dan skema style/config bawaan.
 - **Unggah YouTube Shorts** `npm run youtube` (pembantu `scripts/youtube_upload.py`, **YouTube Data API v3 resmi**,
   google-api-python-client 2.202.0 + google-auth-oauthlib 1.5.0, dipatok di setup): login OAuth per brand di browser
   pengguna (`login <brand> --klien=<client_secret.json>`, OAuth client "Desktop app"; klien disimpan sekali di

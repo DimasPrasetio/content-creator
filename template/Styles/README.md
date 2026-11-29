@@ -2,8 +2,9 @@
 
 **Style = rasa, brand = identitas.** Satu folder per style bernama (nama mudah diingat, mis. "Papan Tulis", "Bara",
 "Arsip"). Style mengatur **cara bercerita, tata letak, huruf, peran warna, gerak, subtitle, musik, color grading**; brand
-(`Brands/<slug>/`) mengatur nama, brand pojok, logo/watermark, warna brand, CTA, penutup, voice. Brand mana pun dan jenis
-video apa pun boleh memakai style mana pun. Style bawaan plugin ada di `Engine/styles/<slug>/` (Komik, Ngobrol); folder
+(`Brands/<slug>/`) mengatur nama, brand pojok, logo/watermark, warna brand, CTA, penutup, voice. Satu brand memakai tepat
+satu style aktif (`style` di `profile.json`, ganti dengan `npm run brand -- style <brand> <style>`); satu style boleh
+dipakai banyak brand dan jenis video apa pun. Style bawaan plugin ada di `Engine/styles/<slug>/` (Komik, Ngobrol); folder
 ini untuk style milik Anda (menimpa bawaan dengan slug/alias sama).
 
 ```
