@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.1
+Lanjutan perapian 0.13.0; perilaku video tidak berubah (render sinema identik: durasi, loudness).
+- **`edit.mjs` dipecah tuntas** menjadi pengatur alur ±110 baris; tahap pindah ke `scripts/edit/` (validasi,
+  linimasa, musik, waktu, bingkai, grading, potong, komposisi, cek, render) dengan konteks bersama per tahap.
+  **`sinema.mjs`** juga menjadi pengatur alur; tahap di `scripts/sinema/` (proyek, analisis, transkrip, rencana,
+  narator, kartu, potong, render).
+- **Uji unit** `npm test` (`node --test`, tanpa dependensi): argumen CLI, skema, pembantu unggah, jadwal, perhitungan
+  edit & sinema. Ikut dijalankan CI lokal (`bin/ci-lokal.sh`, hook pre-push) dan workflow GitHub.
+- **Selftest**: mode `expectFail` untuk uji negatif (perintah yang memang harus ditolak tampil LULUS, bukan
+  PERINGATAN); 7 uji TikTok dipindah ke mode ini. Langkah "preview Pop + cek tata letak" kini wajib lulus.
+- Perbaikan: `npm run render -- <nama> --preview` tanpa `--frames` tidak lagi error (regresi parser argumen 0.13.0).
+- **TikTok lebih aman (tetap robot tidak resmi)**: batas unggahan robot per brand per 24 jam
+  (`profile.json` → `"tiktok": {"batasHarian": 10}`, `0` = tanpa batas); setiap kegagalan kini menyimpan
+  `posting/tiktok-gagal.png` + `tiktok-gagal.html` (HTML halaman tanpa `<script>`) untuk memperbaiki selector;
+  batas jujur robot vs API resmi (yang mewajibkan audit TikTok) ditulis di `references/unggah.md`.
+
 ## 0.13.0
 Rapikan arsitektur: perilaku dan keluaran tidak berubah (keluaran `--cek` ketiga platform identik sebelum/sesudah,
 selftest penuh lulus), kecuali model brand-style dan nama opsi yang disebut di bawah.
