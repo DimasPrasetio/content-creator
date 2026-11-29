@@ -6,7 +6,8 @@
 //                                                       TikTok paling mudah); cadangan: impor cookies.txt (format
 //                                                       Netscape) yang diekspor pengguna dari Chrome
 //   npm run tiktok -- logout <brand>                   hapus login tersimpan brand itu
-//   npm run tiktok -- <nama> --sekarang | --jadwal="YYYY-MM-DD HH:MM"   (jam WIB; 20 menit - 10 hari ke depan)
+//   npm run tiktok -- <nama> --sekarang | --jadwal="YYYY-MM-DD HH:MM" | --jadwal=berikutnya   (jam WIB; 20 menit - 10
+//        hari ke depan; "berikutnya" = slot kosong berikutnya dari jadwal brand, lihat scripts/jadwal.mjs)
 //        [--privat] (hanya saya, untuk akun uji)  [--file=<nama>.16x9.mp4]  [--label-ai=ya|tidak] (bawaan: ya bila
 //        proyek memakai aset AI Higgsfield)  [--latihan] (isi formulir, tanpa klik Post)  [--cek] (periksa saja, tanpa
 //        browser)  [--jendela] (browser terlihat; bawaan: tersembunyi/headless)  [--ulang] (unggah lagi walau sudah
@@ -25,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run } from "./lib.mjs";
+import { holdSlot, resolveJadwal } from "./jadwal.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -181,7 +183,14 @@ const main = async () => {
   if (!now && !jadwal) problems.push("pilih waktu tayang: --sekarang atau --jadwal=\"YYYY-MM-DD HH:MM\" (WIB)");
   if (now && jadwal) problems.push("pilih salah satu: --sekarang atau --jadwal");
   let sched = null;
-  if (jadwal) try { sched = parseSchedule(jadwal); } catch (e) { problems.push(e.message); }
+  if (jadwal)
+    try {
+      const j = resolveJadwal(jadwal, slug, "tiktok"); // "berikutnya" = slot kosong berikutnya dari jadwal brand
+      if (j.note) notes.push(j.note);
+      sched = parseSchedule(j.value);
+    } catch (e) {
+      problems.push(e.message);
+    }
 
   const video = path.join(p.resultDir, opt("file") ?? `${name}.mp4`);
   if (!existsSync(p.resultDir)) problems.push(`folder hasil belum ada: ${path.relative(ROOT, p.resultDir)} (render + npm run posting dulu)`);
@@ -246,6 +255,7 @@ const main = async () => {
   if (flag("cek")) return console.log("\nCek lolos (tanpa membuka browser). Unggah: jalankan tanpa --cek.");
 
   needLib();
+  if (sched && !flag("latihan")) holdSlot({ platform: "tiktok", brand: slug, nama: name, utc: sched.utc });
   const posting = path.join(p.dir, "posting");
   mkdirSync(posting, { recursive: true });
   const job = {

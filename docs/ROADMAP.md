@@ -71,5 +71,5 @@ Kesepakatan v0.11 (grill-me 2026-11-23): jalur "tiktok-uploader dulu" (API resmi
 per brand"; tayang "Ditanya per video"; login "Jendela login sendiri" (cadangan cookies.txt); uji "Akun TikTok uji";
 label AI "Saya tambahkan sendiri" (gagal dicentang → unggah manual); ringkasan "Sepakat, jalankan".
 
-Bukan lingkup: setup Windows asli tanpa WSL, API resmi TikTok, posting otomatis ke Instagram/YouTube, unggah massal,
+Bukan lingkup: setup Windows asli tanpa WSL, API resmi TikTok, unggah massal,
 melewati CAPTCHA.

@@ -53,6 +53,14 @@ Docs and prompts are in Indonesian.*
   atau dijadwalkan, sampul = thumbnail, label konten AI otomatis). Login sekali per brand oleh Anda sendiri di jendela
   browser. Memakai [tiktok-uploader](https://github.com/wkaisertexas/tiktok-uploader) (robot browser, **tidak resmi**:
   bisa berhenti bekerja saat TikTok mengubah tampilan, dan akun bisa dibatasi TikTok).
+- **Unggah Instagram Reels (opsional)**: `npm run instagram` mengunggah video yang disetujui ke akun Instagram brand-nya
+  (tayang sekarang, atau antrean jadwal lokal yang dijalankan penjadwal launchd tiap 5 menit; sampul = thumbnail). Login per
+  brand dengan `cookies.txt` dari browser Anda (tanpa sandi). Memakai [instagrapi](https://github.com/subzeroid/instagrapi)
+  (API privat aplikasi Instagram, **tidak resmi**: bisa berhenti bekerja atau akun diminta verifikasi).
+- **Unggah YouTube Shorts (opsional)**: `npm run youtube` mengunggah video yang disetujui ke kanal YouTube brand-nya lewat
+  **YouTube Data API v3 resmi** (vertikal ≤ 3 menit = Shorts, selain itu video biasa). Tayang sekarang atau terjadwal
+  memakai jadwal bawaan YouTube (`publishAt`, Mac tidak perlu menyala). Login OAuth per brand di browser Anda sendiri
+  dengan OAuth client "Desktop app" dari proyek Google Cloud Anda; label konten AI dipasang otomatis.
 - **Aset AI Higgsfield (opsional)**: gambar & klip B-roll dari model Higgsfield (Seedance, GPT Image, ...) lewat CLI resmi
   yang dipasang setup (`npm run gen`): perkiraan kredit gratis, batas kredit per proyek, cache, manifest. Dipakai sebagai
   klip cutaway di edit footage, aset jalur C, dan latar thumbnail. MCP Higgsfield untuk Claude Code opsional

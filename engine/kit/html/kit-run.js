@@ -125,6 +125,13 @@ function apply(it, t) {
       break;
     }
     case "shackle": { const k = eo(clamp((t - it.t0) / 0.35)); e.setAttribute("transform", `translate(0 ${-26 * k})`); e.setAttribute("stroke", k > 0 ? C.red : C.text); break; }
+    case "rise": { const q = eo(p); e.setAttribute("y", String(it.yb - it.h * q)); e.setAttribute("height", String(it.h * q)); e.style.opacity = String((t >= it.t0 ? 1 : 0) * df * (it.opacity ?? 0.5)); break; }
+    case "ticker": {
+      const k = eo(clamp((t - it.t0) / (it.t1 - it.t0))), v = lerp(it.from, it.to, k);
+      const s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: it.dec, maximumFractionDigits: it.dec });
+      e.textContent = it.prefix + (v < 0 ? "-" : it.sign ? "+" : "") + s + it.suffix;
+      break;
+    }
     case "bar": { e.setAttribute("width", String(Math.max(0, it.w * eo(clamp((t - it.t0) / (it.t1 - it.t0)))))); e.style.opacity = t >= it.t0 ? "1" : "0"; break; }
     case "blink": { e.style.opacity = String(t < it.t0 ? 0 : (Math.floor((t - it.t0) * 2.2) % 2 === 0 ? 1 : 0) * df * op); break; }
     case "count": {

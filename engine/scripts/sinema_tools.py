@@ -287,6 +287,71 @@ def place(bus, x, at, gain=1.0, fade=0.008):
     bus[i0:i0 + n] += x
 
 
+def cut_film(bus, film, segs, xf, ramp):
+    """Audio film per shot disambung crossfade equal-power selebar xf detik, berpusat di titik potong (tiap shot
+    mengambil 'handle' xf/2 dari film sebelum & sesudah rentangnya, jadi tidak ada lubang atau klik).
+    Mengembalikan rentang datar gain tiap shot [(a, b)] (gain berpindah linear selama `ramp` detik di sekitar tiap
+    potongan) dan level aktif tiap shot (dB)."""
+    h = xf / 2
+    n = len(bus)
+    keys, levels = [], []
+    last = len(segs) - 1
+    for i, s in enumerate(segs):
+        sp = s.get("speed", 1)
+        hin = 0.0 if i == 0 else min(h, s["s"] / sp)
+        hout = 0.0 if i == last else h
+        total = s["len"] + hin + hout
+        x = decode(film, s["s"] - hin * sp, total * sp, sp)
+        want = int(round(total * SR))
+        if len(x) < want:
+            x = np.vstack([x, np.zeros((want - len(x), 2), np.float32)])
+        x = x[:want]
+        ki = int(round(2 * hin * SR)) if i else int(0.008 * SR)
+        ko = int(round(2 * hout * SR)) if i < last else int(0.008 * SR)
+        ki, ko = min(ki, len(x) // 2), min(ko, len(x) // 2)
+        if ki > 0:
+            x[:ki] *= np.sin(np.linspace(0, np.pi / 2, ki, dtype=np.float32))[:, None]
+        if ko > 0:
+            x[-ko:] *= np.cos(np.linspace(0, np.pi / 2, ko, dtype=np.float32))[:, None]
+        i0 = int(round((s["t0"] - hin) * SR))
+        if i0 < 0:
+            x = x[-i0:]; i0 = 0
+        m = min(len(x), n - i0)
+        if m > 0:
+            bus[i0:i0 + m] += x[:m]
+        core = x[int(round(hin * SR)): want - int(round(hout * SR))].mean(1)
+        levels.append(active_db(core))
+        keys.append((s, i))
+    out = []
+    for s, i in keys:
+        a, b = s["t0"], s["t0"] + s["len"]
+        r = min(ramp / 2, s["len"] / 3)
+        out.append((a + (r if i else 0), b - (r if i < last else 0)))
+    return out, levels
+
+
+def active_db(mono, floor=-50.0):
+    """Level rata-rata bagian yang bersuara (jendela 50 ms di atas floor), dB. Hening -> None."""
+    w = int(0.05 * SR)
+    nb = len(mono) // w
+    if nb < 1:
+        return None
+    p = np.square(mono[: nb * w]).reshape(nb, w).mean(1)
+    lv = 10 * np.log10(p + 1e-12)
+    act = p[lv > floor]
+    return float(10 * np.log10(act.mean())) if len(act) else None
+
+
+def match_gains(levels, ratio=0.5, maxDb=6.0):
+    """Perata antar-shot: selisih level tiap shot terhadap median dikecilkan (ratio 0.5 = jadi setengahnya, maks
+    ±maxDb). Dinamika di dalam shot tetap; shot hening tidak diangkat."""
+    ok = [v for v in levels if v is not None]
+    if not ok:
+        return [1.0] * len(levels)
+    ref = float(np.median(ok))
+    return [1.0 if v is None else float(10 ** (np.clip((ref - v) * ratio, -maxDb, maxDb) / 20)) for v in levels]
+
+
 def envelope(n, keys, default=1.0):
     """keys [[detik, gain], ...] -> gain per sampel (linear di antara titik)."""
     if not keys:
@@ -330,10 +395,24 @@ def cmd_mix(a):
     film = np.zeros((n, 2), np.float32)
     voice = np.zeros((n, 2), np.float32)
     music = np.zeros((n, 2), np.float32)
-    for s in spec.get("segments", []):
-        x = decode(spec["film"], s["s"], s["len"] * s.get("speed", 1), s.get("speed", 1))
-        place(film, x[: int(s["len"] * SR)], s["t0"], s.get("gain", 1.0))
+    segs = spec.get("segments", [])
+    xf = float(spec.get("crossfade") or 0)
+    if xf > 0:  # sambungan halus: crossfade + level antar-shot disamakan + gain berpindah pelan di potongan
+        flat, levels = cut_film(film, spec["film"], segs, xf, float(spec.get("gainRamp") or 0.3))
+        corr = match_gains(levels, **spec["leveler"]) if spec.get("leveler") else [1.0] * len(segs)
+        gkeys = []
+        for (a, b), s, c in zip(flat, segs, corr):
+            gkeys += [[a, s.get("gain", 1.0) * c], [b, s.get("gain", 1.0) * c]]
+        film *= envelope(n, gkeys, 1.0)[:, None]
+    else:
+        for s in segs:
+            x = decode(spec["film"], s["s"], s["len"] * s.get("speed", 1), s.get("speed", 1))
+            place(film, x[: int(s["len"] * SR)], s["t0"], s.get("gain", 1.0))
     film *= window_env(n, spec.get("duck", []))[:, None]
+    ff = spec.get("filmFade")
+    if ff:  # audio film habis di flash penutup; outro hanya musik
+        t = np.arange(n) / SR
+        film *= np.clip((ff["b"] - t) / max(1e-3, ff["b"] - ff["a"]), 0, 1).astype(np.float32)[:, None]
     for c in spec.get("clips", []):
         x = decode(c["file"])
         place(voice, x, c["at"], c.get("gain", 1.0), fade=0.004)
@@ -356,6 +435,19 @@ def cmd_mix(a):
     print(json.dumps({"out": spec["out"], "dur": round(n / SR, 2), "lufsSebelum": before, "target": spec.get("targetLufs", -14)}))
 
 
+def cmd_scenes(a):
+    """Titik potong asli film (presisi frame) untuk penjaga 'frame nyasar' di tepi shot."""
+    vf = f"scale=160:90,select='gt(scene,{a.thr})',metadata=print:file=-"
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "error", "-i", a.film, "-an", "-vf", vf, "-f", "null", "-"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(r.stderr[-400:])
+    cuts = sorted({round(float(x), 3) for x in re.findall(r"pts_time:([\d.]+)", r.stdout)})
+    with open(a.out, "w") as f:
+        json.dump({"film": a.film, "thr": a.thr, "cuts": cuts}, f)
+    print(len(cuts))
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -375,10 +467,14 @@ def main():
     p.add_argument("--cols", type=int, default=6)
     p.add_argument("--tw", type=int, default=240)
     p.add_argument("items", nargs="+")
+    p = sub.add_parser("scenes")
+    p.add_argument("--film", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--thr", type=float, default=0.25)
     p = sub.add_parser("mix")
     p.add_argument("--spec", required=True)
     a = ap.parse_args()
-    {"analyze": cmd_analyze, "sheet": cmd_sheet, "board": cmd_board, "mix": cmd_mix}[a.cmd](a)
+    {"analyze": cmd_analyze, "sheet": cmd_sheet, "board": cmd_board, "mix": cmd_mix, "scenes": cmd_scenes}[a.cmd](a)
 
 
 if __name__ == "__main__":

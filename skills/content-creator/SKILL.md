@@ -80,7 +80,7 @@ Yang sudah didukung sekarang (sampaikan jujur saat grill-me):
 - **Unggah TikTok** (opsional, setelah video disetujui): akun TikTok per brand (pengguna login sendiri sekali), tayang
   sekarang atau dijadwalkan, sampul = thumbnail, label konten AI otomatis. Robot browser tidak resmi (tiktok-uploader).
   Bagian 6 langkah 3.
-Belum: merekam layar dari dalam plugin, kursor buatan, podcast lebih dari 4 orang, posting otomatis ke Instagram/YouTube,
+Belum: merekam layar dari dalam plugin, kursor buatan, podcast lebih dari 4 orang, unggah massal,
 API resmi TikTok. Permintaan di luar itu →
 tawarkan cara terdekat yang sudah bisa, jangan berjanji.
 
@@ -538,8 +538,8 @@ agar biaya dicek, dibatasi, di-cache, dan tercatat.
    (job, kredit, ukuran); dijalankan lagi = cache (tanpa kredit). `--only=id`, `--force` untuk membuat ulang.
 4. Pakai: **edit footage** objek `clip`; **jalur C** `<video src="/assets/gen/<id>.mp4">` / `<img>` (di-seek dari waktu);
    **jalur A** `staticFile` setelah disalin ke `Engine/public/media/`; **thumbnail** `"visual": {"image": "assets/gen/<id>.png"}`.
-5. Posting: klip/gambar AI yang tampak nyata **wajib diberi label konten AI** saat unggah (TikTok/Instagram; `npm run tiktok`
-   mencentangnya otomatis bila proyek punya `assets/gen/manifest.json` berisi gambar/video); catat di
+5. Posting: klip/gambar AI yang tampak nyata **wajib diberi label konten AI** saat unggah (TikTok/Instagram/YouTube; `npm run tiktok`
+   dan `npm run youtube` memasangnya otomatis bila proyek punya `assets/gen/manifest.json` berisi gambar/video); catat di
    laporan akhir dan di `brief.md` aset AI mana yang dipakai beserta kreditnya.
 
 ## Revisi setelah serah terima
@@ -578,6 +578,13 @@ Sebutkan biaya kredit sebelum mengerjakan revisi yang membuat suara ulang. Setel
    (`npm run tiktok -- status`). Tanyakan dalam pertanyaan penutup yang sama dengan Drive, **per video**: "Unggah ke
    TikTok?" → *tayang sekarang* / *jadwalkan (jam WIB, 20 menit-10 hari ke depan)* / *jangan*. Tanpa jawaban ya, tidak
    ada yang diunggah; persetujuan satu video tidak berlaku untuk video lain.
+   - **Waktu tayang yang ditawarkan ikut jadwal brand** (berlaku untuk TikTok, Instagram, dan YouTube; tiap brand boleh berbeda):
+     jalankan `npm run jadwal -- <brand>` dulu. Brand **punya jadwal** (`profile.json` → `"tiktok"`/`"instagram"`/`"youtube"` →
+     `"jadwal": {"slot": ["HH:MM", ...]}`) → opsi utama *jadwalkan di slot berikutnya (sebut jamnya)* lewat
+     `--jadwal=berikutnya` (slot kosong pertama setelah jadwal terakhir brand itu, dihitung otomatis; jangan memakai slot
+     brand lain). Brand **belum punya jadwal** → opsi utama *tayang sekarang* (`--sekarang`); jangan mengarang jam
+     jadwal. Bila pengguna menyebut ritme posting baru untuk sebuah brand, tulis ke `jadwal` brand itu di profile.json.
+     Unggahan terjadwal beberapa video berturut-turut: jalankan satu per satu (slot dipesan saat unggahan dimulai).
    - Selalu `npm run tiktok -- <nama> --cek --sekarang|--jadwal="YYYY-MM-DD HH:MM"` dulu (tanpa browser), lalu perintah
      yang sama tanpa `--cek`, di background (beberapa menit; browser tersembunyi/headless, tidak ada jendela yang terbuka).
    - Akun = brand video (`Result/<brand>/`); `--akun=<brand>` hanya bila pengguna sendiri menyebut akun lain. Brand
@@ -600,6 +607,25 @@ Sebutkan biaya kredit sebelum mengerjakan revisi yang membuat suara ulang. Setel
      ingatkan sekali: ini robot browser tidak resmi, akun bisa dibatasi TikTok, cookie perlu login ulang berkala.
    - Uji pertama di akun TikTok uji milik pengguna: `--privat` (hanya saya) dan/atau `--latihan` (formulir terisi, tanpa
      klik Post, tangkapan `posting/tiktok-latihan.png`).
+   - **Instagram Reels** (bila brand video login Instagram, `npm run instagram -- status`): tanyakan di pertanyaan penutup
+     yang sama, per video: *tayang sekarang* / *jadwalkan (WIB, 5 menit-30 hari)* / *jangan* (opsi utama ikut jadwal
+     brand, sama seperti TikTok). Alurnya sama:
+     `npm run instagram -- <nama> --cek --sekarang|--jadwal="..."|--jadwal=berikutnya` lalu tanpa `--cek` (background). Jadwal = antrean
+     lokal yang hanya jalan bila penjadwal terpasang (`npm run instagram -- penjadwal status`; memasangnya mengubah
+     LaunchAgents pengguna → minta izin dulu). Login: pengguna sendiri menjalankan
+     `npm run instagram -- login <brand> --cookies=<cookies.txt>`; jangan membuka isi `~/.config/content-creator/instagram/`.
+     `alasan: tantangan` (verifikasi Instagram) → jangan dicoba lewati, minta pengguna menyelesaikannya di aplikasi lalu
+     login ulang; `dibatasi` → tunggu, jangan diulang. Proyek beraset AI ditolak (label AI tidak bisa dipasang lewat
+     API) kecuali `--label-ai=tidak`; sarankan unggah manual dengan label. Riwayat `Projects/<nama>/instagram.json`.
+   - **YouTube Shorts** (bila brand video login YouTube, `npm run youtube -- status`): tanyakan di pertanyaan penutup
+     yang sama, per video: *tayang sekarang* / *jadwalkan (WIB, 15 menit-180 hari)* / *jangan* (opsi utama ikut jadwal
+     brand). Alurnya sama: `npm run youtube -- <nama> --cek --sekarang|--jadwal="..."|--jadwal=berikutnya` lalu tanpa
+     `--cek` (background). API **resmi**: jadwal memakai `publishAt` bawaan YouTube (video terunggah private, tayang
+     publik sendiri pada jamnya; Mac tidak perlu menyala). Judul = kalimat pertama caption (≤ 100 karakter; tawarkan
+     `--judul="..."` bila kurang menarik), label konten AI otomatis bila proyek beraset AI. Login: pengguna sendiri
+     menjalankan `npm run youtube -- login <brand> [--klien=<client_secret.json>]` (OAuth di browser); jangan membuka
+     isi `~/.config/content-creator/youtube/`. `alasan: login` → minta login ulang (dan Publish app di OAuth consent
+     screen bila masih "Testing"); `kuota` → coba besok. Riwayat `Projects/<nama>/youtube.json`; sebutkan URL-nya.
 4. Setelah pengguna menilai, catat selera di dua tempat:
    - **visual** (tata letak, gerak, warna, subtitle, musik, koreksi tampilan) → `npm run style -- selera <style> "<proyek> · <disukai/ditolak> · <alasan>"`;
      penyetelan yang disetujui dan berlaku untuk seterusnya → ubah `Styles/<slug>/style.json`/`STYLE.md`;

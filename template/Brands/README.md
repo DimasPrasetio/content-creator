@@ -50,4 +50,15 @@ npm run brand -- unpack <file>.brand.tar.gz           # pasang paket dari anggot
   melainkan di `~/.config/content-creator/tiktok/<slug>/` lewat `npm run tiktok -- login <slug>`.
   `comment` = izinkan komentar; `duet`/`stitch` kini digabung TikTok menjadi "Reuse of content" (aktif bila salah
   satunya `true`; tidak tersedia untuk video > 60 detik).
+- `instagram` (opsional): pengaturan unggah `npm run instagram` (Reels). `akun` = pengaman (unggah dibatalkan bila sesi
+  login sebagai akun lain); `feed: false` = Reels tidak tampil di grid profil. Loginnya di
+  `~/.config/content-creator/instagram/<slug>/` lewat `npm run instagram -- login <slug> --cookies=<file>`.
+- `youtube` (opsional): pengaturan unggah `npm run youtube` (Shorts, API resmi). `akun` = pengaman (@handle kanal;
+  unggah dibatalkan bila token milik kanal lain); `privasi` = `public`/`unlisted`/`private` (bawaan public);
+  `kategori` = ID kategori YouTube (bawaan 27 Education; 28 Science & Technology, 22 People & Blogs). Loginnya di
+  `~/.config/content-creator/youtube/<slug>/` lewat `npm run youtube -- login <slug> --klien=<client_secret.json>`.
+- `jadwal` (opsional, di dalam `tiktok`, `instagram`, dan/atau `youtube`): jadwal posting brand ini, jam WIB, mis.
+  `"tiktok": {"akun": "@handle", "jadwal": {"slot": ["07:00", "12:00", "19:00"]}}` (banyak slot = video per hari).
+  Tiap brand dan tiap platform boleh berbeda. `npm run tiktok|instagram|youtube -- <nama> --jadwal=berikutnya` memakai slot
+  kosong berikutnya; `npm run jadwal` menampilkan semuanya. **Tanpa `jadwal` = bawaan unggah langsung** (`--sekarang`).
 - Agent memperbarui `catatan` setelah video disetujui (apa yang disukai/ditolak pengguna).

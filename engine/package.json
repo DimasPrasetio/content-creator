@@ -32,7 +32,10 @@
     "sinema": "node scripts/sinema.mjs",
     "style": "node scripts/style.mjs",
     "akun": "node scripts/akun.mjs",
-    "tiktok": "node scripts/tiktok.mjs"
+    "tiktok": "node scripts/tiktok.mjs",
+    "instagram": "node scripts/instagram.mjs",
+    "youtube": "node scripts/youtube.mjs",
+    "jadwal": "node scripts/jadwal.mjs"
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.77.0",

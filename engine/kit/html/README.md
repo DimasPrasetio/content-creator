@@ -102,6 +102,22 @@ Jangan pakai `blink` pada elemen ber-atribut `opacity` (ditimpa jadi penuh) — 
 | `ctaBio(s, [["baris 1", "kata awal", "kata akhir"], ...], {label, cue})` | CTA stabilo + chip (label `THEME.cta.label`) |
 | `closing(s)` | penutup dari `THEME.closing` |
 
+## Komponen trading / pasar (v0.13)
+Warna arah dari tema: naik = `ok`, turun = `bad` (timpa `{up, down}`). Contoh brand: `Brands/trader-kampung/`.
+| Fungsi | Wujud |
+|---|---|
+| `monitor(x, y, w, h, t0, {symbol, tf, stand, grid, gutter})` → `box {x, y, w, h, tagX}` | layar platform chart: bingkai, bilah simbol/timeframe (mono), grid samar, kaki |
+| `candles(box, [[open, high, low, close], ...], t0, t1, {min, max, pad, volume, body, hollow})` → `chart {y(harga), x(i), slot}` | deret candlestick hijau/merah bersumbu, muncul berurutan t0..t1 (`volume: true` menyisakan 20% bawah untuk bar volume) |
+| `candle(cx, yHigh, yTop, yBot, yLow, w, naik, t0, o)` | satu candle bebas (koordinat layar) |
+| `trend(x1, y1, x2, y2, "up"\|"down", t0, {zig, steps, head, w, dur, col})` | panah tren tebal menyala; `zig` = amplitudo zigzag (higher high / lower low) |
+| `level(box, y, teks, warna, t0, {tag, tagW})` | garis support/resistance putus-putus + label + tag harga di kolom kanan (`box.tagX`) |
+| `volume(chart, [v, ...], t0, t1, {h})` | bar volume tumbuh di dasar chart, warna ikut arah candle |
+| `ticker(x, y, dari, ke, t0, t1, {dec, prefix, suffix, sign, size, col, anchor, mono, glow})` | harga/persen berjalan (count-up desimal, `sign` = tanda +) |
+| `disclaimer(s, teks?, {y})` | label kecil abu di puncak zona visual (bawaan `THEME.disclaimer`) |
+Gerak baru di `items`: `rise` (bar tumbuh dari dasar: yb, h, opacity) · `ticker` (from, to, dec, prefix, suffix, sign).
+Tema: `markImage: true` = `mark()`/`closing()` memakai logo `watermark.image` (thumbnail tetap memakai `mark` teks);
+`disclaimer` = teks disclaimer brand. Keduanya termasuk identitas brand (`Brands/<slug>/theme.json`).
+
 ## Tema = kit < style < identitas brand (< warna brand)
 `html/theme.js` dibuat `npm run new` dari: `theme.default.json` → `theme` milik **style** (`--style`, `"style"` di storyboard,
 atau style bawaan brand di `profile.json`) → **identitas brand** dari `Brands/<slug>/theme.json` (`watermark`, `mark`,

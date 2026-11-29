@@ -232,7 +232,7 @@ const mergeTheme = (a, b) => {
   for (const k of Object.keys(b)) o[k] = mergeTheme(o[k], b[k]);
   return o;
 };
-export const BRAND_THEME_KEYS = ["watermark", "mark", "cta", "closing", "ui"]; // + colors (warna brand) + storyboard.closingSfx
+export const BRAND_THEME_KEYS = ["watermark", "mark", "markImage", "disclaimer", "cta", "closing", "ui"]; // + colors (warna brand) + storyboard.closingSfx
 /**
  * Tema kit HTML untuk satu video. style = slug/alias (null = tanpa style: tema brand utuh seperti sebelum v0.7).
  * Hasil: {theme, style (slug|null), warna ("brand"|"style"|null), sumber: [teks]}.

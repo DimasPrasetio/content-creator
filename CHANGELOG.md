@@ -1,5 +1,27 @@
 # Changelog
 
+## Belum dirilis
+- **Unggah YouTube Shorts** `npm run youtube` (pembantu `scripts/youtube_upload.py`, **YouTube Data API v3 resmi**,
+  google-api-python-client 2.202.0 + google-auth-oauthlib 1.5.0, dipatok di setup): login OAuth per brand di browser
+  pengguna (`login <brand> --klien=<client_secret.json>`, OAuth client "Desktop app"; klien disimpan sekali di
+  `~/.config/content-creator/youtube/klien.json`, token per brand izin 600), `status [--periksa]`, `logout`. Unggah
+  `--sekarang` atau terjadwal lewat `publishAt` bawaan YouTube (15 menit-180 hari, `--jadwal=berikutnya` ikut jadwal
+  brand), unggah resumable + coba ulang, judul dari kalimat pertama caption (`--judul=`), deskripsi maks 15 tagar,
+  sampul `thumbnail.jpg` (gagal = catatan), label konten sintetis/AI otomatis, `--privasi=`, `--latihan`, `--cek`,
+  duplikat sha256, pengaman kanal profil brand. Vertikal ≤ 3 menit = Shorts. Riwayat `Projects/<nama>/youtube.json`.
+  Jadwal posting (`npm run jadwal`) kini juga platform `youtube`; muncul di `npm run akun`; `npm run selftest -- --only=youtube`.
+- **Jadwal posting per brand** `npm run jadwal` (`scripts/jadwal.mjs`): `profile.json` → `tiktok`/`instagram` →
+  `"jadwal": {"slot": ["HH:MM", ...]}` (jam WIB, tiap brand & platform boleh berbeda). `--jadwal=berikutnya` di
+  `npm run tiktok` dan `npm run instagram` = slot kosong pertama setelah jadwal terakhir brand itu (dibaca dari
+  `tiktok.json` & antrean Instagram, plus pesanan sementara agar unggahan beruntun tidak berebut slot). Brand tanpa
+  jadwal → bawaan unggah langsung; agent menawarkan `--sekarang`, bukan jam karangan.
+- **Unggah Instagram Reels** `npm run instagram` (pembantu `scripts/instagram_upload.py`, pustaka
+  [instagrapi](https://github.com/subzeroid/instagrapi) 3.2.22, dipatok di setup): login per brand dari `cookies.txt`
+  (tanpa sandi, sesi izin 600 di `~/.config/content-creator/instagram/<brand>/`), `status [--periksa]`, unggah
+  `--sekarang`, `--latihan`, `--cek`, `--tanpa-feed`; cek berkas (durasi 3 dtk-15 mnt, sampul wajib, caption ≤ 2200,
+  maks 5 tagar, duplikat sha256, akun profil brand). Jadwal = antrean lokal + penjadwal launchd tiap 5 menit.
+  Proyek beraset AI ditolak kecuali `--label-ai=tidak` (label AI tidak bisa dipasang lewat API). Muncul di `npm run akun`.
+
 ## 0.12.1
 - Kit HTML: watermark boleh berupa **logo gambar** (`watermark.image` di theme brand, path relatif ke `Brands/<slug>/`,
   PNG transparan untuk latar gelap). `npm run new` menyalinnya ke `html/watermark.*`; `size` = tinggi px (bawaan 40).

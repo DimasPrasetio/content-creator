@@ -213,6 +213,16 @@ TT_VER=1.2.0
 if [ "$(.venv/bin/python -c 'import importlib.metadata as m; print(m.version("tiktok-uploader"))' 2>/dev/null)" = "$TT_VER" ]; then ok "tiktok-uploader $TT_VER"
 elif uv pip install -q --python .venv/bin/python "tiktok-uploader==$TT_VER"; then ok "tiktok-uploader $TT_VER (unggah TikTok; login per brand: npm run tiktok -- login <brand>)"
 else info "tiktok-uploader gagal dipasang (opsional, hanya untuk unggah TikTok)"; fi
+# instagrapi (unggah Instagram Reels, opsional): versi dipatok karena API privat Instagram sering berubah
+IG_VER=3.2.22
+if [ "$(.venv/bin/python -c 'import importlib.metadata as m; print(m.version("instagrapi"))' 2>/dev/null)" = "$IG_VER" ]; then ok "instagrapi $IG_VER"
+elif uv pip install -q --python .venv/bin/python "instagrapi==$IG_VER"; then ok "instagrapi $IG_VER (unggah Instagram Reels; login per brand: npm run instagram -- login <brand> --cookies=<file>)"
+else info "instagrapi gagal dipasang (opsional, hanya untuk unggah Instagram)"; fi
+# Google API (unggah YouTube lewat YouTube Data API v3 RESMI, opsional): versi dipatok supaya dokumen discovery bawaan stabil
+YT_VER=2.202.0; YTA_VER=1.5.0
+if [ "$(.venv/bin/python -c 'import importlib.metadata as m; print(m.version("google-api-python-client"), m.version("google-auth-oauthlib"))' 2>/dev/null)" = "$YT_VER $YTA_VER" ]; then ok "google-api-python-client $YT_VER"
+elif uv pip install -q --python .venv/bin/python "google-api-python-client==$YT_VER" "google-auth-oauthlib==$YTA_VER"; then ok "google-api-python-client $YT_VER (unggah YouTube; login per brand: npm run youtube -- login <brand> --klien=<client_secret.json>)"
+else info "google-api-python-client gagal dipasang (opsional, hanya untuk unggah YouTube)"; fi
 
 say "6/8 Browser render (Chromium Playwright + Chrome Headless Remotion)"
 if [ "$SKIP_BROWSERS" = 1 ]; then ok "dilewati (--skip-browsers)"; else

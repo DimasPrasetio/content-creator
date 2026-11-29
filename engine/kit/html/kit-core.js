@@ -175,9 +175,15 @@ function cross(cx, cy, r, t0, o = {}) {
 // Format lebar (16:9, 4:5, 1:1): pusat tetap x 540, ruang tambahan ZONE.x0..ZONE.x1 (mis. 16:9: -769..1849).
 // o: opsi animasi bersama ({ dims: [[detik, opasitas]], attrs: {stroke: ...} }).
 
-// logo/monogram dari tema (THEME.mark: [[teks, warna], ...]); mono() = nama lama
+// logo/monogram dari tema (THEME.mark: [[teks, warna], ...]); mono() = nama lama.
+// THEME.markImage: true + watermark.image -> logo gambar (tinggi = size) dipakai di sini (penutup); thumbnail tetap memakai teks mark.
 function mark(x, y, size, t0, o = {}) {
-  const e = el("text", { x, y, "text-anchor": "middle", "font-family": F.head, "font-weight": 800, "font-size": size, filter: "url(#glow)" });
+  const W = THEME_.watermark;
+  if (THEME_.markImage && W?.src) {
+    const e = el("image", { href: W.src, x: x - size * 2, y: y - size * 0.85, width: size * 4, height: size, preserveAspectRatio: "xMidYMid meet", filter: "url(#glow)" });
+    return A(e, t0, "pop", o);
+  }
+  const e = el("text",{ x, y, "text-anchor": "middle", "font-family": F.head, "font-weight": 800, "font-size": size, filter: "url(#glow)" });
   (THEME_.mark || [["●", "accent"]]).forEach(([t, c]) => { el("tspan", { fill: col(c) }, e).textContent = t; });
   return A(e, t0, "pop", o);
 }
@@ -269,11 +275,12 @@ function ctaBio(si, lines, o = {}) {
   TX(615, 665, o.label || THEME_.cta?.label || "LINK DI BIO", { "font-family": F.head, "font-weight": 800, "font-size": 50, fill: C.accent }, lin + 0.05, "pop");
   D("path", { d: "M540,760 V880 M510,850 L540,882 L570,850", stroke: C.accent, "stroke-width": 7 }, lin + 0.2, 0.4);
 }
-// penutup brand dari tema (THEME.closing): logo -> wordmark -> deskriptor -> baris tagline (kata kedua disorot)
+// penutup brand dari tema (THEME.closing): logo -> wordmark (opsional) -> deskriptor -> baris tagline (kata kedua disorot)
 // { "wordmark": [[teks, warna]...], "descriptor": "PARTNER PROJECT IT", "lines": [["Code", "jalan.", "code"], ...] }
 function closing(si) {
   const K = THEME_.closing || {}, jp = SC[si].start + 0.05;
-  mark(540, 250, 150, jp, { dur: 0.6 });
+  // tanpa wordmark: logo lebih besar & turun sedikit agar mengisi ruang wordmark
+  if (K.wordmark) mark(540, 250, 150, jp, { dur: 0.6 }); else mark(540, 330, 200, jp, { dur: 0.6 });
   if (K.wordmark) {
     const wm = el("text", { x: 540, y: 365, "text-anchor": "middle", "font-family": F.head, "font-weight": 800, "font-size": 76 });
     K.wordmark.forEach(([t, c]) => { el("tspan", { fill: col(c) }, wm).textContent = t; });
@@ -293,4 +300,94 @@ function alarm(cx, cy, r, t0, t1, c = C.bad) {
   const e = el("circle", { cx, cy, r, fill: c, "fill-opacity": 0.14, filter: "url(#glow)" });
   items.push({ el: e, kind: "blink", t0, op: 1, dims: [[t1, 0]] });
   return e;
+}
+
+// ---------- komponen trading / pasar (v0.13): monitor chart, candlestick, tren, level, volume, harga ----------
+// Warna arah memakai tema: naik = ok (hijau), turun = bad (merah); timpa dengan o.up / o.down.
+const UP_ = (o) => col(o.up || "ok"), DN_ = (o) => col(o.down || "bad");
+// monitor: layar platform chart (bingkai + bilah simbol/timeframe + kaki + grid samar).
+// Kembalikan kotak area chart { x, y, w, h, tagX } (tagX = kolom label harga di kanan, dipakai level()).
+function monitor(x, y, w, h, t0, o = {}) {
+  const at = o.attrs || {}, cx = x + w / 2;
+  D("path", { d: rr(x, y, w, h, 20), ...at }, t0, 0.5, { fill: C.panel, ...o });
+  if (o.stand !== false) D("path", { d: `M${cx - 40},${y + h} L${cx - 62},${y + h + 56} M${cx + 40},${y + h} L${cx + 62},${y + h + 56} M${cx - 150},${y + h + 58} H${cx + 150}`, ...at }, t0 + 0.15, 0.4, o);
+  let top = y + 24;
+  if (o.symbol !== false) {
+    D("path", { d: `M${x},${y + 70} H${x + w}`, stroke: C.track, "stroke-width": 3 }, t0 + 0.2, 0.3, o);
+    TX(x + 32, y + 47, o.symbol || "XAUUSD", { "text-anchor": "start", "font-family": F.mono, "font-weight": 700, "font-size": 28, fill: C.text }, t0 + 0.3, "fade", { dy: 0, ...o });
+    TX(x + w - 32, y + 47, o.tf || "H1", { "text-anchor": "end", "font-family": F.mono, "font-weight": 700, "font-size": 26, fill: C.dim }, t0 + 0.35, "fade", { dy: 0, ...o });
+    top = y + 92;
+  }
+  const gut = o.gutter ?? 120, box = { x: x + 28, y: top, w: w - 56 - gut, h: y + h - 24 - top };
+  box.tagX = box.x + box.w + 12;
+  if (o.grid !== false) for (let k = 1; k < 4; k++)
+    A(el("path", { d: `M${box.x},${box.y + (box.h * k) / 4} H${box.x + box.w}`, stroke: C.track, "stroke-width": 2, "stroke-dasharray": "6 10", fill: "none" }), t0 + 0.3, "fade", { dy: 0, ...o });
+  return box;
+}
+// satu candlestick bebas (mis. bedah anatomi candle): pusat cx, y sumbu atas/bawah, y badan atas/bawah, lebar w, naik?
+function candle(cx, yHigh, yTop, yBot, yLow, w, up, t0, o = {}) {
+  const c = up ? UP_(o) : DN_(o), sw = o.wick ?? Math.max(3, Math.min(6, w * 0.14));
+  D("path", { d: `M${cx},${yHigh} V${yLow}`, stroke: c, "stroke-width": sw }, t0, o.dur ?? 0.22, o);
+  const h = Math.max(4, yBot - yTop), r = Math.min(6, w / 6, h / 2);
+  D("path", { d: rr(cx - w / 2, yBot - h, w, h, r), stroke: c, "stroke-width": Math.min(4, sw) }, t0 + 0.08, o.dur ?? 0.22, { fill: o.hollow ? C.panel : c, ...o });
+}
+// deret candlestick dari data OHLC [[open, high, low, close], ...], muncul satu per satu dari t0 sampai t1.
+// Kembalikan peta { y(harga), x(i), slot, min, max, box, data } untuk level(), volume(), trend(), dll.
+function candles(box, data, t0, t1, o = {}) {
+  const lo = o.min ?? Math.min(...data.map((d) => d[2])), hi = o.max ?? Math.max(...data.map((d) => d[1]));
+  const pad = (hi - lo) * (o.pad ?? 0.08), mn = lo - pad, mx = hi + pad;
+  const vh = o.volume ? box.h * (o.volume === true ? 0.2 : o.volume) : 0; // ruang bar volume di bawah
+  const y = (p) => box.y + (box.h - vh) * (1 - (p - mn) / (mx - mn));
+  const slot = box.w / data.length, x = (i) => box.x + slot * (i + 0.5), bw = slot * (o.body ?? 0.62);
+  data.forEach(([op, h, l, c], i) => {
+    const ti = data.length > 1 ? t0 + ((t1 - t0) * i) / (data.length - 1) : t0;
+    candle(x(i), y(h), y(Math.max(op, c)), y(Math.min(op, c)), y(l), bw, c >= op, ti, o);
+  });
+  return { y, x, slot, min: mn, max: mx, box, data };
+}
+// panah tren tebal menyala: dir "up" (hijau) / "down" (merah). o.zig = amplitudo zig-zag (gerak pasar naik-turun), o.steps.
+function trend(x1, y1, x2, y2, dir, t0, o = {}) {
+  const c = o.col ? col(o.col) : dir === "down" ? DN_(o) : UP_(o), n = o.steps ?? 4, z = o.zig ?? 0;
+  const L = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / L, ny = (x2 - x1) / L, pts = [[x1, y1]];
+  for (let k = 1; k < n; k++) { const f = k / n, s = k % 2 ? 1 : -1; pts.push([lerp(x1, x2, f) + nx * z * s, lerp(y1, y2, f) + ny * z * s]); }
+  pts.push([x2, y2]);
+  const [px, py] = pts[pts.length - 2], a = Math.atan2(y2 - py, x2 - px), H = o.head ?? 34;
+  const h1 = [x2 - H * Math.cos(a - 0.5), y2 - H * Math.sin(a - 0.5)], h2 = [x2 - H * Math.cos(a + 0.5), y2 - H * Math.sin(a + 0.5)];
+  const sw = o.w ?? 10, dur = o.dur ?? 0.8;
+  D("path", { d: "M" + pts.map((p) => p.join(",")).join(" L"), stroke: c, "stroke-width": sw, filter: "url(#glow)" }, t0, dur, o);
+  return D("path", { d: `M${h1[0]},${h1[1]} L${x2},${y2} L${h2[0]},${h2[1]}`, stroke: c, "stroke-width": sw, filter: "url(#glow)" }, t0 + dur * 0.85, 0.25, o);
+}
+// garis level horizontal putus-putus (support/resistance/entry) di dalam kotak chart, y = koordinat (pakai chart.y(harga)).
+// txt = label kecil di atas garis (kiri), o.tag = label harga di kolom kanan (seperti platform chart).
+function level(box, y, txt, c, t0, o = {}) {
+  c = col(c);
+  D("path", { d: `M${box.x},${y} H${box.x + box.w}`, stroke: c, "stroke-width": o.w ?? 4 }, t0, 0.4, { dash: 14, ...o });
+  if (txt) TX(box.x + 10, y - 14, txt, { "text-anchor": "start", "font-family": F.body, "font-weight": 800, "font-size": o.size ?? 26, fill: c, "letter-spacing": 3 }, t0 + 0.1, "fade", { dy: 0, ...o });
+  if (o.tag) {
+    A(el("path", { d: rr(box.tagX ?? box.x + box.w + 12, y - 22, o.tagW ?? 100, 44, 8), fill: c }), t0 + 0.15, "pop", o);
+    TX((box.tagX ?? box.x + box.w + 12) + (o.tagW ?? 100) / 2, y + 9, o.tag, { "font-family": F.mono, "font-weight": 700, "font-size": 24, fill: C.bg }, t0 + 0.2, "pop", o);
+  }
+}
+// bar volume di dasar chart (butuh candles(..., { volume: true })): vols = angka per candle, warna ikut arah candle-nya.
+function volume(chart, vols, t0, t1, o = {}) {
+  const b = chart.box, mx = Math.max(...vols), hh = b.h * (o.h ?? 0.16), yb = b.y + b.h;
+  vols.forEach((v, i) => {
+    const d = chart.data[i], c = d && d[3] < d[0] ? DN_(o) : UP_(o), w = chart.slot * (o.body ?? 0.62);
+    const ti = vols.length > 1 ? t0 + ((t1 - t0) * i) / (vols.length - 1) : t0;
+    const r = el("rect", { x: chart.x(i) - w / 2, y: yb, width: w, height: 0, fill: c, opacity: o.opacity ?? 0.5, rx: 3 });
+    items.push({ el: r, kind: "rise", t0: ti, dur: 0.3, yb, h: (hh * v) / mx, ...o });
+  });
+}
+// angka harga/persen yang menghitung dari `from` ke `to` (t0 -> t1). o: { dec, prefix, suffix, sign, size, col, anchor }
+function ticker(x, y, from, to, t0, t1, o = {}) {
+  const e = el("text", { x, y, "text-anchor": o.anchor || "middle", "font-family": o.mono ? F.mono : F.head, "font-weight": 900, "font-size": o.size ?? 110, fill: col(o.col || "accent"), filter: o.glow === false ? "" : "url(#glow)" });
+  e.textContent = "";
+  A(e, t0 - 0.05, "fade", { dy: 0, dur: 0.2, ...o });
+  items.push({ el: e, kind: "ticker", t0, t1, from, to, dec: o.dec ?? 0, prefix: o.prefix || "", suffix: o.suffix || "", sign: !!o.sign });
+  return e;
+}
+// strip penafian kecil di atas zona visual (mis. "EDUKASI · BUKAN SARAN INVESTASI"); teks bawaan THEME.disclaimer.
+function disclaimer(si, txt, o = {}) {
+  const s = txt || THEME_.disclaimer; if (!s) return;
+  return TX(540, o.y ?? 38, s, { "font-size": o.size ?? 22, fill: C.dim, "letter-spacing": 3 }, start(si, 0.05), "fade", { dy: 0, dur: 0.2, ...o });
 }

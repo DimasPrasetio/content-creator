@@ -338,12 +338,13 @@ const narasi = async ({ estimateOnly = false } = {}) => {
 };
 
 // ------------------------------------------------------------------ rencana timeline
-const musicWav = path.join(W, "musik.wav");
+let musicWav = path.join(W, "musik.wav");
 const beatsOf = () => {
   if (!spec.musik?.file) return null;
   if (!existsSync(spec.musik.file)) throw new Error(`File musik tidak ditemukan: ${spec.musik.file}`);
   const key = hash([spec.musik.file, statSync(spec.musik.file).mtimeMs]);
   const bj = path.join(W, `beats-${key}.json`);
+  musicWav = path.join(W, `musik-${key}.wav`);
   if (!existsSync(musicWav) || !existsSync(bj)) {
     run("ffmpeg", ["-v", "error", "-y", "-i", spec.musik.file, "-map", "0:a:0", "-ar", "48000", "-ac", "2", musicWav]);
     execFileSync(PY, [path.join(ENGINE, "scripts", "edit_media.py"), "beats", "--audio", musicWav, "--out", bj], { cwd: ENGINE, stdio: ["ignore", "ignore", "inherit"] });
@@ -371,7 +372,7 @@ const plan = (narr) => {
     if (!(b > a)) throw new Error(`shot ${i + 1}: t[1] harus > t[0]`);
     const babak = s.babak ?? "dialog";
     const speed = s.speed ?? 1;
-    return { i: i + 1, kind: "main", babak, a, b, speed, d: (b - a) / speed, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom), fx: s.fx ?? [], sub: s.sub ?? true, gain: s.audio ?? (babak === "dialog" ? 1 : 0.85), catatan: s.catatan ?? "" };
+    return { i: i + 1, kind: "main", babak, a, b, speed, d: (b - a) / speed, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom), fx: s.fx ?? [], sub: s.sub ?? true, gain: s.audio ?? (babak === "dialog" ? 1 : 0.85), lock: s.lock ?? false, catatan: s.catatan ?? "" };
   });
   if (!shots.length) throw new Error('sinema.json "shots" masih kosong (lihat STYLE.md: babak dialog -> aksi -> montase)');
   let t = 0;
@@ -394,7 +395,7 @@ const plan = (narr) => {
   }
   // montase di ketukan
   const M = st.babak?.montase ?? {};
-  const mont = (spec.montase?.shots ?? []).map((s, k) => ({ i: shots.length + k + 1, kind: "montase", babak: "montase", a: toSec(s.t?.[0] ?? s.t), speed: s.speed ?? 1, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom ?? [1, 1.04]), fx: s.fx ?? [], sub: s.sub ?? false, gain: s.audio ?? A.filmUnderMontage ?? 0.15, catatan: s.catatan ?? "" }));
+  const mont = (spec.montase?.shots ?? []).map((s, k) => ({ i: shots.length + k + 1, kind: "montase", babak: "montase", a: toSec(s.t?.[0] ?? s.t), speed: s.speed ?? 1, cx: s.cx ?? 0.5, cy: s.cy ?? 0.5, scale: s.scale ?? 1, zoom: zoomOf(s.zoom ?? [1, 1.04]), fx: s.fx ?? [], sub: s.sub ?? false, gain: s.audio ?? A.filmUnderMontage ?? 0.15, lock: s.lock ?? false, catatan: s.catatan ?? "" }));
   if (mont.length) {
     let times = null;
     if (beats?.beats?.length) {
@@ -424,24 +425,61 @@ const plan = (narr) => {
     const lim = (st.babak?.[s.babak]?.shotSec ?? [0, 99]);
     if (s.kind === "main" && (s.d < lim[0] - 0.05 || s.d > lim[1] + 0.05)) warn(`shot ${s.i} (${s.babak}) ${s.d.toFixed(2)} dtk di luar ${lim[0]}-${lim[1]} dtk`);
   }
+  // penjaga "frame nyasar": potongan asli film yang jatuh dekat tepi shot (1-8 frame adegan lain) terasa seperti
+  // cut yang kasar. Sumber shot aksi/montase digeser sedikit; dialog tidak (sinkron ucapan). Matikan: "sliverGuard": false.
+  const SG = spec.sliverGuard === false ? null : { edgeSec: 0.35, maxShiftSec: { aksi: 1, montase: 1.5 }, cutPenaltySec: 0.5, thr: 0.25, ...(fx.sliverGuard ?? {}), ...(typeof spec.sliverGuard === "object" ? spec.sliverGuard : {}) };
+  if (SG) {
+    const sj = path.join(W, `scenes-${SG.thr}.json`);
+    if (!existsSync(sj)) py(["scenes", "--film", film, "--out", sj, "--thr", String(SG.thr)]);
+    const cuts = JSON.parse(readFileSync(sj, "utf8")).cuts;
+    for (const s of all) {
+      const max = SG.maxShiftSec[s.babak];
+      if (s.lock || !max) continue;
+      // margin ±0,05 dtk: fps 24→30 mengambil frame terdekat, jadi potongan yang "pas di tepi" tetap bisa jadi 1 frame nyasar
+      const L = s.src, edge = SG.edgeSec, m = SG.marginSec ?? 0.05;
+      const cost = (a0) => {
+        if (a0 < 0 || a0 + L > filmDur) return Infinity;
+        const inn = cuts.filter((c) => c > a0 - m && c < a0 + L + m);
+        if (inn.some((c) => c - a0 < edge || a0 + L - c < edge)) return Infinity;
+        return Math.abs(a0 - s.a) + inn.length * SG.cutPenaltySec;
+      };
+      if (cost(s.a) < Infinity) continue;
+      let best = null;
+      for (let d = -max; d <= max + 1e-9; d += 1 / 48) {
+        const c = cost(s.a + d);
+        if (c < (best?.c ?? Infinity)) best = { c, a: s.a + d };
+      }
+      if (!best) { warn(`shot ${s.i}: ada potongan film dekat tepi shot (frame nyasar), tak ada geseran ≤ ${max} dtk yang bersih`); continue; }
+      console.log(`  · shot ${s.i}: sumber ${s.a.toFixed(2)} → ${best.a.toFixed(2)} dtk film (${best.a >= s.a ? "+" : ""}${(best.a - s.a).toFixed(2)} dtk, hindari frame nyasar dari potongan film)`);
+      s.a = +best.a.toFixed(3);
+      s.b = s.a + s.src;
+    }
+  }
   for (let k = 1; k < all.length; k++) all[k].f0 = all[k - 1].f1; // tanpa celah
-  const totalFrames = all.at(-1).f1;
-  const total = totalFrames / FPS;
+  let totalFrames = all.at(-1).f1;
+  let total = totalFrames / FPS;
   const E = fx.ending ?? { whipSec: 0.3, flashSec: 0.15, fadeSec: 0.6 };
   const ending = { whip: Math.round(E.whipSec * FPS), flash: Math.round(E.flashSec * FPS), fade: Math.round(E.fadeSec * FPS) };
   ending.f0 = totalFrames - ending.whip - ending.flash - ending.fade;
+  // outro: layar hitam penuh + nama brand sinematik setelah lingkaran memudar (musik tetap jalan lalu memudar)
+  const filmFrames = totalFrames;
+  const OS = { ...(fx.outro ?? {}), ...(spec.outro && typeof spec.outro === "object" ? spec.outro : {}) };
+  const outroText = spec.outro === false || OS.enabled === false ? null : OS.text ?? (typeof spec.watermark === "string" ? spec.watermark : null) ?? prof.watermark ?? null;
+  const outro = outroText ? { f0: filmFrames, frames: Math.round((OS.sec ?? 3.4) * FPS), text: String(outroText).toUpperCase(), fadeSec: OS.musicFadeSec ?? 1.4, musicLevel: OS.musicLevel ?? 0.9 } : null;
+  if (outro) totalFrames += outro.frames;
+  total = totalFrames / FPS;
   // cek narasi
   const nz = st.narasi ?? {};
   if (N.length !== (nz.count ?? 3)) warn(`narasi ${N.length} titik (aturan style: ${nz.count ?? 3})`);
   N.forEach((n, k) => {
     const wc = n.text.split(/\s+/).length;
     if (nz.words && (wc < nz.words[0] || wc > nz.words[1])) warn(`narasi ${k + 1}: ${wc} kata (aturan ${nz.words[0]}-${nz.words[1]})`);
-    if (n.at + n.dur > total - 0.3) warn(`narasi ${k + 1} melewati akhir video`);
+    if (n.at + n.dur > filmFrames / FPS - 0.3) warn(`narasi ${k + 1} melewati akhir video`);
     if (N[k + 1] && n.at + n.dur + 0.2 > N[k + 1].at) warn(`narasi ${k + 1} bertabrakan dengan narasi ${k + 2}`);
   });
   const dr = st.babak?.duration;
   if (dr && (total < dr[0] || total > dr[1])) warn(`durasi ${total.toFixed(1)} dtk di luar ${dr[0]}-${dr[1]} dtk`);
-  return { shots: all, narr: N, totalFrames, total, ending, music: beats ? { offset, dropSec, dropAt, tempo: beats.tempo } : null };
+  return { shots: all, narr: N, totalFrames, total, filmFrames, ending, outro, music: beats ? { offset, dropSec, dropAt, tempo: beats.tempo } : null };
 };
 
 // ------------------------------------------------------------------ kartu subtitle
@@ -553,7 +591,7 @@ const cut = (tl) => {
   mkdirSync(path.dirname(out), { recursive: true });
   run("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", out]);
   const nf = parseInt(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", out]).trim());
-  if (nf !== tl.totalFrames) warn(`jumlah frame potongan ${nf} ≠ timeline ${tl.totalFrames}`);
+  if (nf !== tl.filmFrames) warn(`jumlah frame potongan ${nf} ≠ timeline ${tl.filmFrames}`);
   console.log(`  ${tl.shots.length} shot (${made} baru dipotong) -> ${path.relative(ENGINE, out)} · area ${ac.w}x${ac.h}`);
   return `media/sinema/${name}.mp4`;
 };
@@ -567,13 +605,19 @@ const mix = (tl) => {
     const lv = s.babak === "montase" ? A.musicMontage ?? 1 : s.babak === "aksi" ? A.musicUnderAction ?? 0.55 : A.musicUnderDialog ?? 0.12;
     env.push([s.start, lv], [Math.max(s.start, s.f1 / FPS - 0.2), lv]);
   }
+  const filmEnd = tl.filmFrames / FPS;
+  if (tl.outro) env.push([filmEnd, A.musicMontage ?? 1], [tl.total, tl.outro.musicLevel]);
   const specMix = {
     film,
     dur: tl.total,
     out: paths.mix,
     targetLufs: A.targetLufs ?? -14,
-    fadeOut: (tl.ending.flash + tl.ending.fade) / FPS,
+    fadeOut: tl.outro ? tl.outro.fadeSec : (tl.ending.flash + tl.ending.fade) / FPS,
+    filmFade: tl.outro ? { a: (tl.ending.f0 + tl.ending.whip) / FPS, b: filmEnd } : null,
     segments: tl.shots.map((s) => ({ t0: s.f0 / FPS, s: s.a, len: (s.f1 - s.f0) / FPS, speed: s.speed, gain: s.gain })),
+    crossfade: spec.cutCrossfadeSec ?? A.cutCrossfadeSec ?? 0.12, // sambungan audio film antar-shot (equal-power, berpusat di potongan)
+    gainRamp: A.cutGainRampSec ?? 0.35, // volume film berpindah pelan antar-babak
+    leveler: (spec.filmLeveler ?? A.filmLeveler) === false ? null : { ratio: 0.5, maxDb: 6, ...(spec.filmLeveler ?? A.filmLeveler ?? {}) }, // perata lompatan level antar-shot
     duck: nwin.map((w) => ({ ...w, gain: nz.filmDuck ?? 0.25 })),
     clips: tl.narr.filter((n) => n.file).map((n) => ({ file: n.file, at: n.at, gain: spec.narasiGain ?? 1.3 })),
     music: tl.music ? { file: musicWav, offset: tl.music.offset, env, duck: nwin.map((w) => ({ ...w, gain: 0.6 })) } : null,
@@ -602,6 +646,7 @@ const propsOf = (tl, cards, video, audio) => {
     cards: cards.map(({ f0, f1, lines }) => ({ f0, f1, lines })),
     fx: { flashFrames: st.fx?.flashFrames ?? 2, whipFrames: Math.round((st.fx?.whipSec ?? 0.25) * FPS) },
     ending: tl.ending,
+    outro: tl.outro ? { f0: tl.outro.f0, frames: tl.outro.frames, text: tl.outro.text } : null,
   };
 };
 const writeCompat = (tl, cards, audio) => {

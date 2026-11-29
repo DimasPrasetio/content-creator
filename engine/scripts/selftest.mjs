@@ -15,6 +15,7 @@ import { DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeCh
 import { podcastTest } from "./selftest_podcast.mjs";
 import { layarTest } from "./selftest_layar.mjs";
 import { tiktokTest } from "./selftest_tiktok.mjs";
+import { youtubeTest } from "./selftest_youtube.mjs";
 
 const args = process.argv.slice(2);
 const full = args.includes("--full");
@@ -60,6 +61,12 @@ if (["layar", "montase", "cepat", "buang", "wajah", "ai", "musik", "vo", "vlog",
 if (only === "tiktok") {
   console.log("Selftest unggah TikTok (tiruan lokal, tanpa jaringan)\n");
   await tiktokTest({ npm, rows, step, keep });
+  finish();
+}
+
+if (only === "youtube") {
+  console.log("Selftest unggah YouTube (pustaka + fungsi murni, tanpa jaringan)\n");
+  await youtubeTest({ rows, step });
   finish();
 }
 
@@ -296,6 +303,9 @@ layarTest({ npm, rows, step, keep, sampleAudio: SAMPLE_AUDIO, sampleMd: SAMPLE_M
 
 // 11) unggah TikTok (v0.11): halaman TikTok tiruan lokal, tanpa jaringan & tanpa akun
 await tiktokTest({ npm, rows, step, keep });
+
+// 12) unggah YouTube: pustaka Google API + fungsi murni, tanpa jaringan & tanpa akun
+await youtubeTest({ rows, step });
 
 if (keep) console.log(`Proyek uji disimpan: ${path.relative(ROOT, p.dir)}`);
 else clean();
