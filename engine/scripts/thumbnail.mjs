@@ -22,11 +22,10 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, P, ROOT, brandOf, brandStyle, canvasOf, deepMerge, kitTheme, loadStyle, parseScript, readJson, resolveName, run } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, brandOf, brandStyle, canvasOf, deepMerge, kitTheme, loadStyle, parseScript, readJson, resolveName, run } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, has } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const postDir = path.join(paths.dir, "posting");

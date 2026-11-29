@@ -9,14 +9,12 @@
 //       (diatur per scene oleh "music": full/build/pad/off dan di-duck di bawah narasi).
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, readJson, resolveName, run } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, readJson, resolveName, run } from "./lib.mjs";
 import { eleven, errText, quota } from "./eleven.mjs";
 
-const args = process.argv.slice(2);
-const mode = args[0];
-const rest = args.slice(1);
-const opt = (k) => rest.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const yes = rest.includes("--yes");
+const { pos, opt, flag } = cli();
+const mode = pos[0];
+const yes = flag("yes");
 
 const KIT = {
   whoosh: ["Fast cinematic whoosh transition, clean, short air swipe", 0.8],
@@ -70,7 +68,7 @@ if (mode === "sfx") {
   }
   console.log(`Selesai: ${path.relative(ROOT, dir)}/. Aktifkan: config.local.json "sound": {"sfxKit": "eleven"}`);
 } else if (mode === "music") {
-  const name = resolveName(rest.find((a) => !a.startsWith("--")));
+  const name = resolveName(pos[1]);
   const paths = P(name);
   const timing = readJson(paths.timing);
   // --sec=N: panjang musik ditentukan sendiri (montase musik v0.10: musik dibuat dulu, potongan klip mengikuti ketukannya)

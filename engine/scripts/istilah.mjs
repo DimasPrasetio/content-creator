@@ -11,7 +11,7 @@
 // Ejaan yang sudah divalidasi pengguna menang atas usulan tabel di bawah. Ragu → audisi dulu (npm run voices -- --sample).
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { P, brandProfile, config, parseScript, resolveName } from "./lib.mjs";
+import { cli, P, brandProfile, config, parseScript, resolveName } from "./lib.mjs";
 
 // Nama huruf, ditulis supaya dibaca benar oleh voice berbahasa Indonesia (eleven_v4).
 // Sumber: ejaan yang divalidasi pengguna (IT = "ay-tee", IPO = "ay-pi-o", SOP = "es-o-pe"); sisanya usulan.
@@ -71,9 +71,9 @@ export function checkProject(name, { profileName, log = console.log } = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const args = process.argv.slice(2);
-  const name = resolveName(args.find((a) => !a.startsWith("--")));
-  const profileName = args.find((a) => a.startsWith("--profile="))?.slice("--profile=".length);
+  const { pos, opt } = cli();
+  const name = resolveName(pos[0]);
+  const profileName = opt("profile");
   const missing = checkProject(name, { profileName });
   process.exit(missing.length ? 2 : 0);
 }

@@ -12,12 +12,10 @@
 // Isi folder style: style.json (mesin) · STYLE.md (cara menyusun, dibaca agent) · selera.md (riwayat selera) · examples/
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
-import { BRAND_THEME_KEYS, DIRS, P, ROOT, STYLE_SLUG, brandOf, listStyles, loadStyle, readJson, resolveName, resolveStyle } from "./lib.mjs";
+import { cli, BRAND_THEME_KEYS, DIRS, P, ROOT, STYLE_SLUG, brandOf, listStyles, loadStyle, readJson, resolveName, resolveStyle } from "./lib.mjs";
 
-const argv = process.argv.slice(2);
-const [cmd, a1, a2] = argv.filter((a) => !a.startsWith("--"));
-const opt = (k) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const has = (k) => argv.includes(`--${k}`);
+const { pos, opt, has } = cli();
+const [cmd, a1, a2] = pos;
 const rel = (f) => path.relative(ROOT, f);
 const today = () => new Date().toISOString().slice(0, 10);
 const writeJson = (f, o) => writeFileSync(f, JSON.stringify(o, null, 2) + "\n");
@@ -125,7 +123,7 @@ if (!cmd || cmd === "list") {
   console.log(`Style ${title} (${slug}) disimpan dari ${sumber} -> ${rel(dir)}/ (${ex.length} contoh). Lengkapi STYLE.md, lalu pakai --style=${slug}`);
 } else if (cmd === "selera") {
   const s = loadStyle(a1);
-  const text = argv.filter((a) => !a.startsWith("--")).slice(2).join(" ").trim();
+  const text = pos.slice(2).join(" ").trim();
   if (!text) throw new Error('Pemakaian: npm run style -- selera <style> "<catatan>"');
   mkdirSync(s.home, { recursive: true });
   const f = path.join(s.home, "selera.md");

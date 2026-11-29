@@ -28,14 +28,12 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSy
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run, userConfigDir } from "./lib.mjs";
 import { holdSlot, resolveJadwal } from "./jadwal.mjs";
 import { tiktokCaption } from "./tiktok.mjs";
 
-const args = process.argv.slice(2);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const flag = (k) => args.includes(`--${k}`);
-const BASE = process.env.CC_YOUTUBE_DIR ?? path.join(os.homedir(), ".config", "content-creator", "youtube");
+const { pos, opt, flag } = cli();
+const BASE = userConfigDir("youtube", "CC_YOUTUBE_DIR");
 const KLIEN = path.join(BASE, "klien.json");
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const HELPER = path.join(ENGINE, "scripts", "youtube_upload.py");
@@ -300,7 +298,7 @@ const upload = async (c) => {
 };
 
 const main = async () => {
-  const cmd = args.find((a) => !a.startsWith("--"));
+  const cmd = pos[0];
   if (!cmd || cmd === "status") {
     const st = youtubeStatus();
     if (flag("periksa"))
@@ -317,7 +315,7 @@ const main = async () => {
     return;
   }
   if (cmd === "login" || cmd === "logout") {
-    const slug = args.filter((a) => !a.startsWith("--"))[1];
+    const slug = pos[1];
     if (!slugOk(slug)) throw new Error(`Sebutkan brand: npm run youtube -- ${cmd} <brand> (slug huruf kecil, mis. tokosaya)`);
     if (cmd === "logout") {
       rmSync(accDir(slug), { recursive: true, force: true });

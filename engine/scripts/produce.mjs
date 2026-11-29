@@ -12,13 +12,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, brandProfile, canvasOf, duration, parseScript, readJson, resolveName, run } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, brandProfile, canvasOf, duration, parseScript, readJson, resolveName, run } from "./lib.mjs";
 import { checkProject } from "./istilah.mjs";
 
-const argv = process.argv.slice(2);
-const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
-const flag = (k) => argv.includes(`--${k}`);
-const name = resolveName(argv.find((a) => !a.startsWith("--")));
+const { args: argv, pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const STEPS = ["voice", "cues", "sound", "preview", "render", "qa"];

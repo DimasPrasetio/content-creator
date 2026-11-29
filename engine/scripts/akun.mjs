@@ -6,9 +6,9 @@
 // Tidak pernah mencetak key/token. Login selalu dilakukan pengguna sendiri (perintah di kolom "langkah").
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, ROOT, config, mg4Skill, run, whisperReady } from "./lib.mjs";
+import { cli, ENGINE, ROOT, config, mg4Skill, run, whisperReady } from "./lib.mjs";
 
-const asJson = process.argv.includes("--json");
+const asJson = cli().flag("json");
 const cfg = config();
 const env = `. ~/.config/content-creator/env.sh && `;
 const q = (s) => `"${s}"`;

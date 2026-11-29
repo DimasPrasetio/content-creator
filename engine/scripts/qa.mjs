@@ -5,9 +5,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, alignTokens, bps, canvasOf, config, encodeFor, normTokens, resolveName, run, whisperReady } from "./lib.mjs";
+import { cli, ENGINE, P, alignTokens, bps, canvasOf, config, encodeFor, normTokens, resolveName, run, whisperReady } from "./lib.mjs";
 
-const name = resolveName(process.argv.slice(2).find((a) => !a.startsWith("--")));
+const { pos, opt } = cli();
+const name = resolveName(pos[0]);
 const cfg = config();
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const TOOLS = path.join(ENGINE, "scripts", "audio_tools.py");
@@ -91,7 +92,7 @@ others.forEach((s) => {
 });
 
 console.log("\n[5] Ekspresi & kejelasan (suara hidup, bukan monoton)");
-const asrOpt = (process.argv.find((x) => x.startsWith("--asr="))?.slice(6) || cfg.qa?.asr || "auto").toLowerCase();
+const asrOpt = (opt("asr") || cfg.qa?.asr || "auto").toLowerCase();
 const asrMode = asrOpt === "auto" ? (whisperReady() ? "whisper" : "off") : asrOpt;
 if (asrMode === "whisper" && !whisperReady()) throw new Error("--asr=whisper butuh model whisper (setup --with-whisper)");
 const pr = py(["prosody", wav, "--lang", cfg.language ?? "id", ...(asrMode === "whisper" ? [] : ["--no-asr"])]);

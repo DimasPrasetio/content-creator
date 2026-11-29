@@ -33,13 +33,11 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DIRS, ENGINE, FORMATS, P, ROOT, archiveResult, bps, deepMerge, duration, encodeFor, listStyles, loadStyle, normFormat, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
+import { cli, DIRS, ENGINE, FORMATS, P, ROOT, archiveResult, bps, deepMerge, duration, encodeFor, listStyles, loadStyle, normFormat, normTokens, readJson, resolveName, run, writeLayout } from "./lib.mjs";
 import { activityIn, beatSlots, pickMoments, screenRanges, splitSlots, topWindows, zoomBox, zoomKeys } from "./edit_plan.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const has = (k) => args.includes(`--${k}`);
+const { pos, opt, has } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const FPS = 30;

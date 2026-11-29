@@ -14,14 +14,13 @@
 // minimal beberapa menit dari sekarang. Slot terisi dibaca dari Projects/*/tiktok.json (TikTok), Projects/*/youtube.json
 // (YouTube, jadwal bawaan publishAt) dan antrean lokal Instagram, ditambah "pesanan" sementara supaya dua unggahan beruntun tidak berebut slot yang sama.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DIRS, brandProfile, config, readJson } from "./lib.mjs";
+import { DIRS, brandProfile, cli, config, readJson, userConfigDir } from "./lib.mjs";
 
 export const PLATFORMS = ["tiktok", "instagram", "youtube"];
-const IG_BASE = process.env.CC_INSTAGRAM_DIR ?? path.join(os.homedir(), ".config", "content-creator", "instagram");
-const HOLD = process.env.CC_JADWAL_PESANAN ?? path.join(os.homedir(), ".config", "content-creator", "jadwal-pesanan.json");
+const IG_BASE = userConfigDir("instagram", "CC_INSTAGRAM_DIR");
+const HOLD = userConfigDir("jadwal-pesanan.json", "CC_JADWAL_PESANAN");
 const HOLD_MIN = 45; // pesanan slot kedaluwarsa bila unggahan tidak pernah tercatat
 const RULES = {
   tiktok: { leadMin: 25, maxDays: 10 }, // TikTok: minimal 20 menit (diberi jeda), maksimal 10 hari ke depan
@@ -139,14 +138,13 @@ export const scheduleStatus = ({ only, platform } = {}) => {
 };
 
 const main = () => {
-  const a = process.argv.slice(2);
-  const opt = (k) => a.find((x) => x.startsWith(`--${k}=`))?.slice(k.length + 3);
-  const only = a.find((x) => !x.startsWith("--"));
+  const { pos, opt, flag } = cli();
+  const only = pos[0];
   const platform = opt("platform");
   if (platform && !PLATFORMS.includes(platform)) throw new Error(`--platform harus ${PLATFORMS.join(" / ")}`);
   if (only && !existsSync(path.join(DIRS.brands, only, "profile.json"))) throw new Error(`brand "${only}" tidak ada di Brands/`);
   const rows = scheduleStatus({ only, platform });
-  if (a.includes("--json")) return console.log(JSON.stringify(rows, null, 2));
+  if (flag("json")) return console.log(JSON.stringify(rows, null, 2));
   if (!rows.length) return console.log("Belum ada brand yang memakai TikTok/Instagram/YouTube (kunci \"tiktok\"/\"instagram\"/\"youtube\" di profile.json).");
   console.log("Jadwal posting per brand (jam WIB). Tanpa jadwal = tawarkan unggah langsung (--sekarang).\n");
   for (const r of rows) {

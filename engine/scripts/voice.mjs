@@ -23,15 +23,15 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, NAME_RE, P, alignTokens, brandProfile, config, duration, normTokens, parseScript, resolveName, run, whisperReady } from "./lib.mjs";
+import { cli, ENGINE, NAME_RE, P, alignTokens, brandProfile, config, duration, normTokens, parseScript, resolveName, run, whisperReady } from "./lib.mjs";
 import { alignmentWords, errText, forcedAlign, isPaidPlanError, quota, ttsWithTimestamps } from "./eleven.mjs";
 import { checkProject } from "./istilah.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const force = args.includes("--force");
+const { pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
+const force = flag("force");
 // --audio=<file>: voice over sudah jadi dari luar; TTS dilewati, hanya diseragamkan lalu diselaraskan.
-const userAudio = args.find((a) => a.startsWith("--audio="))?.slice("--audio=".length);
+const userAudio = opt("audio");
 if (userAudio && !existsSync(userAudio)) throw new Error(`Audio tidak ditemukan: ${userAudio}`);
 let extAudio = userAudio;
 let elWords = null; // kata + waktu dari timestamps ElevenLabs (bila semua potongan punya alignment)
@@ -72,7 +72,7 @@ mkdirSync(cache, { recursive: true });
 // Penyedia suara: --provider=<x> > frontmatter "provider:" > config.json "provider" (elevenlabs | voicestudio).
 const provider = userAudio
   ? "audio"
-  : (args.find((a) => a.startsWith("--provider="))?.slice("--provider=".length) || meta.provider || cfg.provider || "voicestudio").toLowerCase();
+  : (opt("provider") || meta.provider || cfg.provider || "voicestudio").toLowerCase();
 if (!["audio", "elevenlabs", "voicestudio"].includes(provider)) throw new Error(`Provider "${provider}" tidak dikenal (elevenlabs | voicestudio).`);
 
 if (provider === "voicestudio" && !whisperReady())
@@ -94,14 +94,14 @@ const measureLufs = (file) => {
 
 // Profil brand (frontmatter "profile: <slug>" atau --profile=) -> Brands/<slug>/profile.json:
 // voice, model, pengaturan, seed, dan kamus pelafalan yang SAMA untuk semua video brand itu.
-const profileName = args.find((a) => a.startsWith("--profile="))?.slice("--profile=".length) || meta.profile;
+const profileName = opt("profile") || meta.profile;
 const profile = brandProfile(profileName);
 if (profileName && !profile) throw new Error(`Profil tidak ditemukan: Brands/${profileName}/profile.json`);
 if (profile) console.log(`Profil brand: ${profileName}`);
 
 // Cek istilah SEBELUM kredit terpakai: setiap singkatan di narasi wajib punya cara baca di kamus pelafalan
 // (arti dalam kalimat → bahasa asal → ejaan). Audio luar (--audio) dan --skip-istilah melewati cek ini.
-if (!userAudio && !args.includes("--skip-istilah")) {
+if (!userAudio && !flag("skip-istilah")) {
   console.log("Cek istilah (singkatan & cara bacanya):");
   const missing = checkProject(name, { profileName });
   if (missing.length)
@@ -118,7 +118,7 @@ const el = { ...(cfg.elevenlabs ?? {}), ...(profile?.voice ?? {}) };
 let elLabel = "";
 if (provider === "elevenlabs") {
   // voice: --voice=<nama|id> > frontmatter "voice:" > config elevenlabs.voice; nama dicari di elevenlabs.voices
-  const want = args.find((a) => a.startsWith("--voice="))?.slice("--voice=".length) || meta.voice || el.voice;
+  const want = opt("voice") || meta.voice || el.voice;
   if (profile?.voice?.voice && String(want).toLowerCase() !== String(profile.voice.voice).toLowerCase())
     console.warn(`! Voice "${want}" berbeda dengan voice profil ${profileName} ("${profile.voice.voice}"): suara brand jadi tidak konsisten.`);
   const voices = el.voices ?? {};
@@ -314,7 +314,7 @@ const baseTotal = duration(out);
 
 // --- Sinkron: waktu per kata (timestamps ElevenLabs / whisper / forced alignment) lalu cocokkan ke naskah ---
 const prompt = scenes.map((s) => s.text).join(" ");
-const syncMode = (args.find((a) => a.startsWith("--sync="))?.slice(7) || meta.sync || cfg.sync || "auto").toLowerCase();
+const syncMode = (opt("sync") || meta.sync || cfg.sync || "auto").toLowerCase();
 if (!["auto", "eleven", "whisper"].includes(syncMode)) throw new Error(`sync "${syncMode}" tidak dikenal (auto | eleven | whisper)`);
 const sidecar = userAudio && [userAudio.replace(/\.[^./]+$/, ".align.json"), `${userAudio}.align.json`].find(existsSync);
 let asr;

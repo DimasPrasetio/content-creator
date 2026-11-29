@@ -7,21 +7,22 @@
 //   --keep                          proyek uji tidak dihapus (untuk diperiksa)
 //   --only=podcast                  hanya bagian podcast + klip (v0.9)
 //   --only=layar | montase          hanya rekaman layar/tutorial atau vlog/montase (v0.10; juga cepat|buang|wajah|ai|v916|musik|vo|vlog)
+//   --only=skema                    hanya pemeriksaan skema pengaturan (config, profil brand, style)
 //   --only=tiktok                   hanya unggah TikTok (v0.11; halaman TikTok tiruan lokal, tanpa jaringan & tanpa akun)
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeChapters } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeChapters } from "./lib.mjs";
 import { podcastTest } from "./selftest_podcast.mjs";
 import { layarTest } from "./selftest_layar.mjs";
 import { tiktokTest } from "./selftest_tiktok.mjs";
 import { youtubeTest } from "./selftest_youtube.mjs";
 
-const args = process.argv.slice(2);
-const full = args.includes("--full");
-const real = args.includes("--real-voice");
-const keep = args.includes("--keep");
-const only = args.find((a) => a.startsWith("--only="))?.slice(7);
+const { opt, flag } = cli();
+const full = flag("full");
+const real = flag("real-voice");
+const keep = flag("keep");
+const only = opt("only");
 const NAME = "00000000-00-selftest";
 const p = P(NAME);
 // sampel bawaan plugin: naskah 3 scene + suara (selftest/sample.mp3), jadi tidak bergantung pada video di workspace
@@ -47,6 +48,11 @@ const finish = () => {
   console.log(failed ? `\n${failed} langkah GAGAL.` : "\nSemua langkah lulus.");
   process.exit(failed ? 1 : 0);
 };
+if (only === "skema" || !only) {
+  const bermasalah = (await import("./lib.mjs")).checkSettings();
+  rows.push({ langkah: "skema: config, profil brand, style", hasil: bermasalah.length ? "GAGAL" : "LULUS", detik: 0, catatan: bermasalah.map((b) => `${b.berkas}: ${b.masalah[0]}`).join(" | ").slice(0, 90) || "semua sah" });
+  if (only) finish();
+}
 if (only === "podcast") {
   console.log("Selftest podcast + klip (tanpa kredit)\n");
   podcastTest({ npm, rows, step, keep, sampleAudio: SAMPLE_AUDIO });

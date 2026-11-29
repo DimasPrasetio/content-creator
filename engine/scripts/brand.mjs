@@ -10,10 +10,10 @@
 // Paket TIDAK berisi key, token, atau hasil video. Kirim lewat jalur yang Anda percaya (drive tim, repo privat, dsb.).
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, ROOT, brandStyle, config, readJson, resolveStyle, run } from "./lib.mjs";
+import { PROFILE, cli, validate, DIRS, ENGINE, ROOT, brandStyle, config, readJson, resolveStyle, run } from "./lib.mjs";
 
-const [cmd, arg] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const opt = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, flag } = cli();
+const [cmd, arg] = pos;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CUSTOM = path.join(ENGINE, "src", "pop", "custom");
 
@@ -23,7 +23,7 @@ if (cmd === "list" || !cmd) {
     .map((slug) => {
       const p = readJson(path.join(DIRS.brands, slug, "profile.json"), {});
       const has = (f) => (existsSync(path.join(DIRS.brands, slug, f)) ? "ya" : "-");
-      return { slug, nama: p.nama ?? "", voice: p.voice?.voice ?? "", style: brandStyle(slug) ?? "", brandMd: has("brand.md"), motionMd: has("MOTION.md"), logo: has("logo") };
+      return { slug, nama: p.nama ?? "", voice: p.voice?.voice ?? "", style: brandStyle(slug) ?? "", brandMd: has("brand.md"), motionMd: has("MOTION.md"), logo: has("logo"), skema: validate(p, PROFILE).length ? "MASALAH (npm run check)" : "ok" };
     });
   rows.length ? console.table(rows) : console.log("Belum ada profil brand. Buat: npm run brand -- new <slug>");
 } else if (cmd === "new") {
@@ -71,13 +71,13 @@ if (cmd === "list" || !cmd) {
   const meta = readJson(path.join(stage, "brand-pack.json"), null);
   if (!meta?.slug || !SLUG.test(meta.slug)) throw new Error("Bukan paket brand content-creator");
   const dst = path.join(DIRS.brands, meta.slug);
-  if (existsSync(dst) && !process.argv.includes("--force")) throw new Error(`Brands/${meta.slug} sudah ada; tambahkan --force untuk menimpa`);
+  if (existsSync(dst) && !flag("force")) throw new Error(`Brands/${meta.slug} sudah ada; tambahkan --force untuk menimpa`);
   rmSync(dst, { recursive: true, force: true });
   run("cp", ["-R", path.join(stage, "Brands", meta.slug), dst]);
   let n = 0;
   for (const s of meta.scenes ?? []) {
     const to = path.join(CUSTOM, path.basename(s));
-    if (existsSync(to) && !process.argv.includes("--force")) console.warn(`! scene ${s} sudah ada, dilewati (pakai --force untuk menimpa)`);
+    if (existsSync(to) && !flag("force")) console.warn(`! scene ${s} sudah ada, dilewati (pakai --force untuk menimpa)`);
     else (run("cp", [path.join(stage, "custom", path.basename(s)), to]), n++);
   }
   rmSync(stage, { recursive: true, force: true });

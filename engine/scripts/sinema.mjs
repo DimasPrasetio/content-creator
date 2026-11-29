@@ -22,11 +22,9 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DIRS, ENGINE, LOCAL_CONFIG, NAME_RE, P, ROOT, archiveResult, brandProfile, config, duration, encodeFor, loadStyle, readJson, resolveName, run } from "./lib.mjs";
+import { cli, DIRS, ENGINE, LOCAL_CONFIG, NAME_RE, P, ROOT, archiveResult, brandProfile, config, duration, encodeFor, loadStyle, readJson, resolveName, run } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const has = (k) => args.includes(`--${k}`);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, has } = cli();
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const TOOLS = path.join(ENGINE, "scripts", "sinema_tools.py");
 const FPS = 30;
@@ -90,7 +88,7 @@ if (has("new")) {
 }
 
 // ------------------------------------------------------------------ proyek
-const name = resolveName(args.find((a) => !a.startsWith("--")));
+const name = resolveName(pos[0]);
 const paths = P(name);
 const SPEC = path.join(paths.dir, "sinema.json");
 const spec = readJson(SPEC, null);

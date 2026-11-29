@@ -16,12 +16,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, archiveResult, canvasOf, draftTiming, encodeFor, findLogo, parseScript, readJson, resolveName, run, writeLayout, x264Args } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, archiveResult, canvasOf, draftTiming, encodeFor, findLogo, parseScript, readJson, resolveName, run, writeLayout, x264Args } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const preview = args.includes("--preview");
-const draft = args.includes("--draft");
+const { pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
+const preview = flag("preview");
+const draft = flag("draft");
 const paths = P(name);
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 
@@ -105,11 +105,11 @@ if (preview) {
   const audio = existsSync(paths.mix) && statSync(paths.mix).mtimeMs >= statSync(paths.voice).mtimeMs ? paths.mix : paths.voice;
   const raw = path.join(paths.work, "html-raw.mp4");
   console.log(`Render HTML ${canvas.w}x${canvas.h} (${canvas.format}) ${T.total} dtk @ ${fps} fps, audio ${path.basename(audio)} ...`);
-  const workers = args.find((a) => a.startsWith("--workers="))?.split("=")[1] ?? "4";
+  const workers = opt("workers") ?? "4";
   // motion blur: storyboard "motionBlur" (jumlah sub-frame; 1 = mati) menimpa bawaan halaman (kit kamera 16, lainnya 1)
-  const mb = args.find((a) => a.startsWith("--subframes="))?.split("=")[1] ?? board.motionBlur;
+  const mb = opt("subframes") ?? board.motionBlur;
   const { errors } = py(["--fps", String(fps), "--duration", String(T.total), "--out", raw, "--audio", audio, "--workers", workers,
-    ...(args.includes("--no-gpu") ? ["--no-gpu"] : []), ...(mb != null ? ["--subframes", String(mb)] : [])]);
+    ...(flag("no-gpu") ? ["--no-gpu"] : []), ...(mb != null ? ["--subframes", String(mb)] : [])]);
   // html-raw.mp4 = perantara kualitas tinggi; kompresi final (capped CRF) hanya sekali di sini
   const enc = x264Args(encodeFor(name));
   mkdirSync(path.dirname(paths.result), { recursive: true });

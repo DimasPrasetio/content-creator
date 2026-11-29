@@ -11,10 +11,10 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { P, ROOT, config, readJson, resolveName } from "./lib.mjs";
+import { cli, P, ROOT, config, readJson, resolveName } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
+const { pos, flag, has } = cli();
+const name = resolveName(pos[0]);
 const p = P(name);
 const cfg = config().drive ?? {};
 const REMOTE = cfg.remote ?? "gdrive";
@@ -27,7 +27,7 @@ const local = readdirSync(p.resultDir).filter((f) => MIME[path.extname(f)] && !f
 const missing = ["thumbnail.jpg", "caption.txt", `${name}.mp4`].filter((f) => !local.includes(f));
 if (missing.length) throw new Error(`Hasil belum lengkap, kurang: ${missing.join(", ")} (jalankan render + npm run posting)`);
 
-if (args.includes("--manifest")) {
+if (flag("manifest")) {
   const files = local.map((f) => {
     const abs = path.join(p.resultDir, f);
     const sha256 = createHash("sha256").update(readFileSync(abs)).digest("hex");

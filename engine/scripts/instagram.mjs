@@ -27,14 +27,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run } from "./lib.mjs";
+import { cli, DIRS, ENGINE, P, ROOT, brandProfile, config, readJson, resolveName, run, userConfigDir } from "./lib.mjs";
 import { resolveJadwal } from "./jadwal.mjs";
 import { tiktokCaption } from "./tiktok.mjs";
 
-const args = process.argv.slice(2);
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-const flag = (k) => args.includes(`--${k}`);
-const BASE = process.env.CC_INSTAGRAM_DIR ?? path.join(os.homedir(), ".config", "content-creator", "instagram");
+const { args, pos, opt, flag } = cli();
+const BASE = userConfigDir("instagram", "CC_INSTAGRAM_DIR");
 const QUEUE = path.join(BASE, "antrean.json");
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const HELPER = path.join(ENGINE, "scripts", "instagram_upload.py");
@@ -374,7 +372,7 @@ const scheduler = (sub) => {
 };
 
 const main = async () => {
-  const cmd = args.find((a) => !a.startsWith("--"));
+  const cmd = pos[0];
   if (!cmd || cmd === "status") {
     const st = instagramStatus();
     if (flag("periksa"))
@@ -392,7 +390,7 @@ const main = async () => {
     return;
   }
   if (cmd === "login" || cmd === "logout") {
-    const slug = args.filter((a) => !a.startsWith("--"))[1];
+    const slug = pos[1];
     if (!slugOk(slug)) throw new Error(`Sebutkan brand: npm run instagram -- ${cmd} <brand> (slug huruf kecil, mis. tokosaya)`);
     if (cmd === "logout") {
       rmSync(accDir(slug), { recursive: true, force: true });
@@ -414,7 +412,7 @@ const main = async () => {
     return;
   }
   if (cmd === "antrean") return flag("jalankan") ? runQueue() : showQueue();
-  if (cmd === "penjadwal") return scheduler(args.filter((a) => !a.startsWith("--"))[1]);
+  if (cmd === "penjadwal") return scheduler(pos[1]);
 
   // ===== unggah / jadwalkan satu video =====
   const c = prepare(cmd);

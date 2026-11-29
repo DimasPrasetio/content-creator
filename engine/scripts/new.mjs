@@ -11,11 +11,10 @@
 //   - --refresh-kit: hanya salin ulang file kit + theme.js (mis. setelah tema brand/style diubah)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DIRS, ENGINE, NAME_RE, P, ROOT, brandOf, brandStyle, kitTheme, loadStyle, normFormat, parseScript, readJson } from "./lib.mjs";
+import { cli, DIRS, ENGINE, NAME_RE, P, ROOT, brandOf, brandStyle, kitTheme, loadStyle, normFormat, parseScript, readJson } from "./lib.mjs";
 
-const argv = process.argv.slice(2);
-const opt = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
-const name = argv.find((a) => !a.startsWith("--"));
+const { pos, opt, flag } = cli();
+const name = pos[0];
 if (!name || !NAME_RE.test(name)) throw new Error("Pemakaian: npm run new -- YYYYMMDD-NN-slug [--style=<slug>] [--warna=brand|style] [--brand=<slug>]");
 const p = P(name);
 const brand = opt("brand", brandOf(name));
@@ -56,7 +55,7 @@ if (!["tanpa", "label", "kartu"].includes(bab)) throw new Error(`--bab=${bab} ti
 if (sbOld && ((style && (sbOld.style !== style || sbOld.warna !== warna)) || (sbOld.format ?? "9:16") !== format || (sbOld.bab ?? "tanpa") !== bab))
   writeFileSync(p.storyboard, JSON.stringify({ ...sbOld, ...(style ? { style, warna } : {}), format, bab }, null, 2) + "\n");
 if (format !== "9:16") console.log(`  OK    kanvas ${format}${bab !== "tanpa" ? ` · bab: ${bab}` : ""}`);
-if (argv.includes("--refresh-kit")) process.exit(0);
+if (flag("refresh-kit")) process.exit(0);
 
 // 2) jumlah scene
 const scenes = existsSync(p.script) ? parseScript(readFileSync(p.script, "utf8")).scenes : [];

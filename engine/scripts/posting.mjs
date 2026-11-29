@@ -13,11 +13,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ENGINE, P, ROOT, canvasOf, chaptersOf, encodeFor, readJson, resolveName, run, ts as hms, x264Args, youtubeChapters } from "./lib.mjs";
+import { cli, ENGINE, P, ROOT, canvasOf, chaptersOf, encodeFor, readJson, resolveName, run, ts as hms, x264Args, youtubeChapters } from "./lib.mjs";
 
-const args = process.argv.slice(2);
-const name = resolveName(args.find((a) => !a.startsWith("--")));
-const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const { pos, opt, flag } = cli();
+const name = resolveName(pos[0]);
 const paths = P(name);
 const PY = path.join(ENGINE, ".venv", "bin", "python");
 const timing = readJson(paths.timing);
@@ -131,7 +130,7 @@ if (!existsSync(capPath)) {
 }
 
 // --- subtitle ditanam (opsional) ---
-if (args.includes("--burn")) {
+if (flag("burn")) {
   const y = parseInt(opt("y") ?? board.subtitleY ?? (CV.format === "9:16" ? 1300 : CV.safe.b - 150));
   const dir = path.join(paths.work, "subtitle-png");
   mkdirSync(dir, { recursive: true });
