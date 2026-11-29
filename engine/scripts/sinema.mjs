@@ -17,78 +17,22 @@
 //                                         audisi narator dengan kalimat narasi (kredit ±karakter × voice)
 //   npm run sinema -- <nama> [--suara-uji] narasi (ElevenLabs; --suara-uji = suara macOS gratis untuk uji) -> potong -> audio
 //                                         -> render -> Result/<brand>/<nama>/ (+ posting bila posting/caption.md ada)
+// Modul: sinema/alat.mjs (alat kecil: waktu, hash, token, parse SRT) · sinema/baru.mjs (--new) · sinema_tools.py (analisis film).
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cli, DIRS, ENGINE, LOCAL_CONFIG, NAME_RE, P, ROOT, archiveResult, brandProfile, brandStyle, config, duration, encodeFor, loadStyle, readJson, rejectPerVideo, resolveName, run } from "./lib.mjs";
+import { cli, ENGINE, LOCAL_CONFIG, P, archiveResult, brandProfile, config, duration, encodeFor, loadStyle, readJson, resolveName, run } from "./lib.mjs";
+import { FPS, PY, clean, hash, hms, normTok, parseSrt, py, rel, say, spread, toSec } from "./sinema/alat.mjs";
+import { proyekBaru } from "./sinema/baru.mjs";
 
 const { pos, opt, has } = cli();
-const PY = path.join(ENGINE, ".venv", "bin", "python");
-const TOOLS = path.join(ENGINE, "scripts", "sinema_tools.py");
-const FPS = 30;
-const rel = (f) => path.relative(ROOT, f);
-const say = (m) => console.log(`\n▶ ${m}`);
 let warns = 0;
 const warn = (m) => (warns++, console.log(`  ! ${m}`));
-const hms = (t) => `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${(t % 60).toFixed(1).padStart(4, "0")}`;
-const hash = (o) => createHash("sha1").update(JSON.stringify(o)).digest("hex").slice(0, 12);
-const toSec = (v) => {
-  if (typeof v === "number") return v;
-  const p = String(v).trim().split(":").map(Number);
-  if (p.some((x) => Number.isNaN(x))) throw new Error(`Waktu tidak dikenal: "${v}" (pakai detik atau h:mm:ss.s)`);
-  return p.reduce((a, x) => a * 60 + x, 0);
-};
-const py = (argv) => {
-  const r = spawnSync(PY, [TOOLS, ...argv], { cwd: ENGINE, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 26 });
-  if (r.status !== 0) throw new Error(`sinema_tools.py ${argv[0]} gagal`);
-  return r.stdout.trim().split("\n").at(-1);
-};
-const slugify = (s) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40);
-const clean = (w) => w.replace(/[^\p{L}\p{N}'’-]/gu, "").replace(/^[-']+|[-']+$/g, "");
-const normTok = (w) => clean(w).toLowerCase().replace(/’/g, "'");
 
 // ------------------------------------------------------------------ --new
 if (has("new")) {
-  const film = opt("film") && path.resolve(opt("film"));
-  if (!film || !existsSync(film)) throw new Error("Pemakaian: npm run sinema -- --new --film=<file film> --judul=\"Judul\" [--genre=..] [--musik=<lagu>]");
-  const judul = opt("judul");
-  if (!judul) throw new Error("--judul wajib (judul film, untuk riset sinopsis & konteks)");
-  const brand = opt("brand") ?? "feminine-allure";
-  rejectPerVideo(process.argv.slice(2), ["style"], brand);
-  const prof = brandProfile(brand);
-  if (!prof) console.log(`! Profil brand "${brand}" belum ada di Brands/; proyek tetap dibuat dengan style sinema.`);
-  // style = style aktif brand (harus berjalur sinema); brand tanpa profil memakai style bawaan "sinema"
-  const styleSlug = prof ? brandStyle(brand) : "sinema";
-  if (prof && loadStyle(styleSlug ?? "sinema").jalur !== "sinema")
-    throw new Error(`Brand ${brand} memakai style "${styleSlug}" (bukan jalur sinema). Ganti dulu: npm run brand -- style ${brand} sinema`);
-  const d = new Date();
-  const day = opt("tanggal") ?? `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  const nn = (existsSync(DIRS.projects) ? readdirSync(DIRS.projects) : []).filter((n) => n.startsWith(`${day}-`)).map((n) => parseInt(n.split("-")[1]) || 0).reduce((a, b) => Math.max(a, b), 0) + 1;
-  const name = `${day}-${String(nn).padStart(2, "0")}-${opt("slug") ?? slugify(`${brand.split("-")[0]}-${judul}`)}`;
-  if (!NAME_RE.test(name)) throw new Error(`Nama proyek tidak valid: ${name}`);
-  const dir = path.join(DIRS.projects, name);
-  mkdirSync(path.join(dir, "sinema"), { recursive: true });
-  mkdirSync(path.join(dir, "posting"), { recursive: true });
-  const spec = {
-    _doc: "Spesifikasi edit Sinema. Waktu boleh detik atau h:mm:ss.s (waktu FILM). Urutan shots = urutan di video. Rincian: Engine/styles/sinema/STYLE.md",
-    profile: brand,
-    style: styleSlug ?? "sinema",
-    film: { path: film, judul, tahun: opt("tahun") ? Number(opt("tahun")) : null, genre: opt("genre") ?? null, bahasa: opt("bahasa") ?? prof?.bahasa ?? "en", srt: opt("srt") ? path.resolve(opt("srt")) : null },
-    musik: opt("musik") ? { file: path.resolve(opt("musik")), drop: "auto", dropDi: "narasi2" } : null,
-    narator: null,
-    kandidat: [],
-    shots: [],
-    narasi: [],
-    montase: { shots: [] },
-    kunci: [],
-    emosi: [],
-    cover: null,
-  };
-  writeFileSync(path.join(dir, "sinema.json"), JSON.stringify(spec, null, 2) + "\n");
-  writeFileSync(path.join(dir, "brief.md"), `# ${name}\n\n- Jenis: edit film (style Sinema), brand ${brand}\n- Film: ${judul}${spec.film.tahun ? ` (${spec.film.tahun})` : ""} · genre ${spec.film.genre ?? "-"} · ${film}\n- Musik: ${spec.musik?.file ?? "-"}\n- Dibuat ${new Date().toISOString().slice(0, 10)}\n`);
-  console.log(`Proyek: ${rel(dir)}\nBerikutnya: npm run sinema -- ${name} --analyze`);
+  proyekBaru({ opt });
   process.exit(0);
 }
 
@@ -155,29 +99,6 @@ if (opt("sheet")) {
 }
 
 // ------------------------------------------------------------------ transkrip
-const parseSrt = (txt) =>
-  txt.replace(/\r/g, "").replace(/^\uFEFF/, "").split(/\n\s*\n/).map((b) => {
-    const lines = b.split("\n");
-    const i = lines.findIndex((l) => l.includes("-->"));
-    const m = i >= 0 && lines[i].match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)/);
-    if (!m) return null;
-    const t = (h, mi, s, ms) => +h * 3600 + +mi * 60 + +s + +ms / 1000;
-    const text = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").replace(/\{[^}]+\}/g, "").replace(/(^|\s)-\s+/g, " ").replace(/\[[^\]]*\]|\([^)]*\)/g, "").trim();
-    return text ? { s: t(m[1], m[2], m[3], m[4]), e: t(m[5], m[6], m[7], m[8]), text } : null;
-  }).filter(Boolean);
-/** Kata dibagi rata (bobot panjang huruf) di dalam rentang [s, e]. */
-const spread = (text, s, e) => {
-  const toks = text.split(/\s+/).filter((w) => clean(w));
-  const wt = toks.map((w) => clean(w).length + 1.5);
-  const tot = wt.reduce((a, b) => a + b, 0) || 1;
-  let t = s;
-  return toks.map((w, i) => {
-    const d = ((e - s) * wt[i]) / tot;
-    const o = { w, s: +t.toFixed(3), e: +(t + d * 0.92).toFixed(3) };
-    t += d;
-    return o;
-  });
-};
 const writeTranscriptMd = (words, ranges) => {
   const lines = [`# Transkrip ${spec.film.judul} (waktu film)\n`, "Sumber: " + (spec.film.srt ? "file SRT" : "ElevenLabs Scribe") + ". Pilih kalimat untuk shots di sinema.json.\n"];
   for (const r of ranges) {
