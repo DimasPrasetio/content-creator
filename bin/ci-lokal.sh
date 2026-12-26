@@ -46,7 +46,7 @@ langkah "Skema pengaturan bawaan (style, config)"
 (cd engine && node scripts/selftest.mjs --only=skema </dev/null | tail -1)
 
 langkah "Uji unit (node --test)"
-(cd engine && node --test test/ 2>&1 | tail -8)
+(cd engine && node --test "test/*.test.mjs" 2>&1 | tail -8)
 
 langkah "Uji unit Python (unittest)"
 (cd engine && node scripts/uji_python.mjs)

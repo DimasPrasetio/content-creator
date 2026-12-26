@@ -45,7 +45,7 @@ jobs:
 
       - name: Uji unit (node --test)
         working-directory: engine
-        run: node --test test/
+        run: node --test "test/*.test.mjs"
 
       - name: Uji unit Python (unittest, dependensi lengkap)
         working-directory: engine
