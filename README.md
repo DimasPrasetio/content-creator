@@ -62,6 +62,8 @@ Docs and prompts are in Indonesian.*
   **YouTube Data API v3 resmi** (vertikal ≤ 3 menit = Shorts, selain itu video biasa). Tayang sekarang atau terjadwal
   memakai jadwal bawaan YouTube (`publishAt`, Mac tidak perlu menyala). Login OAuth per brand di browser Anda sendiri
   dengan OAuth client "Desktop app" dari proyek Google Cloud Anda; label konten AI dipasang otomatis.
+- **Stok animasi gratis Pixabay (opsional)**: agent mencari animasi jadi yang cocok dengan tiap kalimat naskah
+  (`npm run stok`), melepas latarnya, dan menyusunnya menjadi adegan layar penuh; tidak ada pustaka lokal tetap.
 - **Aset AI Higgsfield (opsional)**: gambar & klip B-roll dari model Higgsfield (Seedance, GPT Image, ...) lewat CLI resmi
   yang dipasang setup (`npm run gen`): perkiraan kredit gratis, batas kredit per proyek, cache, manifest. Dipakai sebagai
   klip cutaway di edit footage, aset jalur C, dan latar thumbnail. MCP Higgsfield untuk Claude Code opsional

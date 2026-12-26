@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0
+Stok animasi jadi menggantikan tokoh & benda yang digambar kode.
+- **`npm run stok`** (Pixabay, gratis, `PIXABAY_API_KEY`): cari dari konteks naskah (`--cari`, `--kreator`), lihat gerak
+  (`--intip`), proses pilihan di `stok.json` ke `assets/stok/`. Tidak ada pustaka lokal tetap; pencarian di-cache 24 jam.
+- **Lepas latar**: `kunci: "auto"` (tepi halus, matte bawaan klip dikenali sendiri), `"kali"` (tanpa memotong, untuk klip
+  berlatar putih di adegan terang), `lubang`, `bayangan`.
+- **Kit jalur C**: `filmPenuh()`, `latarStok()`, `klipStok()` untuk adegan layar penuh yang sinkron dengan kata.
+- Stok bertanda AI ikut label konten AI saat unggah; status key tampil di `npm run check` dan `npm run akun`.
+- Panduan agent: `references/stok.md`; grill-me menanyakan sumber gambar adegan.
+- Perbaikan: `npm test` tidak lagi gagal di Node 22.24 (pola berkas tes); log render bebas jejak `BrokenPipeError`.
+
 ## 0.13.2
 Uji unit Python; perilaku video tidak berubah.
 - **`npm test` kini juga menjalankan uji unit Python** (`engine/test/py/`, `unittest` bawaan, tanpa dependensi

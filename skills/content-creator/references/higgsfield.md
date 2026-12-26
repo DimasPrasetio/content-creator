@@ -1,6 +1,6 @@
 # Aset AI dengan Higgsfield
 
-Rujukan skill `content-creator` (alur inti di `../SKILL.md`). Baca saat grill-me cabang 11 disepakati (aset AI dengan batas kredit), atau saat memakai `npm run gen`.
+Rujukan skill `content-creator` (alur inti di `../SKILL.md`). Baca saat grill-me cabang 12 disepakati (aset AI dengan batas kredit), atau saat memakai `npm run gen`.
 
 Lewat CLI resmi `higgsfield` (dipasang setup). Login sekali per komputer oleh **pengguna sendiri** di terminal:
 `higgsfield auth login` (OAuth di browser; jangan pernah meminta kode atau token di obrolan). Paket "unlimited"

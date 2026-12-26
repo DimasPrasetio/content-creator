@@ -52,6 +52,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # browser membatalkan unduhan <video> saat berpindah posisi: wajar
+
     # Range (206) agar <video> bisa di-seek: tanpa ini Chromium tidak bisa mencari posisi di mp4 dan klip tertahan di frame 0.
     def send_head(self):
         rng = self.headers.get("Range", "")
@@ -142,6 +148,7 @@ def open_page(p, a, inj, errors, gpu):
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.add_init_script(
         f"window.__TIMING__={json.dumps(inj.get('timing'))};window.__BRAND__={json.dumps(inj.get('brand', {}))};"
+        f"window.__STOK__={json.dumps(inj.get('stok') or {})};"
         f"window.__CANVAS__={json.dumps(inj.get('canvas') or {'format': '9:16', 'w': 1080, 'h': 1920})};window.__RENDER__=true;"
     )
     page.goto(a.url, wait_until="load")

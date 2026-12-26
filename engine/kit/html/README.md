@@ -82,6 +82,10 @@ Server render melayani `Projects/<nama>/assets/` di `/assets/...`: foto/tangkapa
 `seek(t)` set `video.currentTime = t - mulai` (render menunggu frame siap). Jangan menaruh teks di dalam prompt AI;
 teks selalu dari kit.
 
+**Stok (`npm run stok`)**: `filmPenuh()` = panggung layar penuh; `latarStok(scene, "id"|warna|gradient, o)`;
+`klipStok(scene, "id", {x, y, w|h, t0, t1, masuk, keluar, ulang})` (x = tengah, y = garis bawah). Seek dan pengulangan
+diurus kit. Klip `kunci: "kali"` butuh latar terang.
+
 ## Dasar
 `D(tag, attrs, t0, dur, {fill, dims, dash})` garis tergambar · `A(el, t0, "fade"|"pop", o)` · `TX(x, y, teks, attrs, t0, kind, o)` ·
 `el(tag, attrs)` · `rr(x,y,w,h,r)` · `start(s, d)` awal scene · `at(s, f)` titik f (0-1) sepanjang scene · `col(nama|hex)` · `tint(warna, alpha)` · `o.dims: [[detik, opasitas]]`.

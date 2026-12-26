@@ -161,6 +161,12 @@ memotong kredit, dan paket "unlimited" tidak berlaku untuk pemakaian otomatis.
    `claude mcp add --transport http --scope user higgsfield https://mcp.higgsfield.ai/mcp`), lalu ketik `/mcp` di Claude
    Code dan login. Tidak dipasang bawaan agar pengguna tanpa akun Higgsfield tidak melihat peringatan "needs auth".
 
+## 5c. Pixabay (opsional, stok animasi gratis)
+
+1. Buat akun gratis di pixabay.com, lalu buka https://pixabay.com/api/docs/ saat sudah login: key tampil di bagian "Parameters".
+2. Tambahkan sendiri ke `.env.local` di root workspace (jangan dikirim di obrolan): `PIXABAY_API_KEY=...`
+3. Cek: `npm run stok -- --status`. Batas gratis 100 permintaan per menit; tidak memakai kredit.
+
 ## 5d. Instagram Reels (opsional, unggah setelah video disetujui)
 
 Satu akun Instagram per brand, login **tanpa sandi**: buka instagram.com di Chrome (login dengan akun brand), ekspor

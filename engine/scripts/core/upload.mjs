@@ -27,7 +27,8 @@ export const tagsOf = (s) => String(s).match(TAG) ?? [];
 /** Proyek memakai gambar/video AI (audio AI tidak perlu label visual). */
 export const usesAI = (dir) => {
   const man = readJson(path.join(dir, "assets", "gen", "manifest.json"), null);
-  return Object.values(man?.items ?? {}).some((m) => ["image", "video"].includes(m?.kind));
+  const stok = readJson(path.join(dir, "assets", "stok", "manifest.json"), null); // stok Pixabay yang ditandai buatan AI
+  return Object.values(man?.items ?? {}).some((m) => ["image", "video"].includes(m?.kind)) || Object.values(stok?.items ?? {}).some((m) => m?.ai);
 };
 
 /** Caption rapi dari caption.txt: spasi rapi, tagar selalu dipisah spasi, paling banyak `maxTags` tagar (urutan asli

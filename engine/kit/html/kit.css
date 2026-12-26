@@ -57,3 +57,11 @@ html, body { margin: 0; padding: 0; background: var(--bg); }
 .layout-penuh #subbox { top: 1320px; width: 960px; }
 .layout-penuh .chunk { width: 880px; font-size: 54px; }
 .layout-penuh #shots { left: 0; top: 190px; transform: none; }
+/* kit stok (kit-stok.js): lapisan film layar penuh di belakang zona; .film = tanpa grid, progress bar, label, kotak subtitle */
+#stok, .stok-scene, .stok-latar { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stok-klip { position: absolute; transform-origin: 50% 100%; }
+#stage.film #grid, #stage.film > #glow, #stage.film #track, #stage.film #label { visibility: hidden; }
+#stage.film #subbox { background: none; border-color: transparent; }
+#stage.film .chunk { font-weight: 800; paint-order: stroke fill; -webkit-text-stroke: 10px var(--bg); text-shadow: 0 6px 18px rgba(0,0,0,.35); }
+/* brand pojok di atas film; garis tepi gelap agar terbaca di latar terang maupun gelap */
+#stage.film #wm { z-index: 5; opacity: 1 !important; paint-order: stroke fill; -webkit-text-stroke: 8px var(--bg); }

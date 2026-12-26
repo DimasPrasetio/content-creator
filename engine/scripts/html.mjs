@@ -58,7 +58,7 @@ for (const k of ["logoLeft", "logoRight"]) if (brand[k]) brand[k] = findLogo(bra
 
 mkdirSync(paths.work, { recursive: true });
 const inject = path.join(paths.work, "html-inject.json");
-writeFileSync(inject, JSON.stringify({ timing: T, brand: board.brand ?? {}, canvas }));
+writeFileSync(inject, JSON.stringify({ timing: T, brand: board.brand ?? {}, canvas, stok: readJson(path.join(paths.assets, "stok", "manifest.json"), {}).items ?? {} }));
 
 const py = (a) => {
   const r = spawnSync(PY, [path.join(ENGINE, "scripts", "html_render.py"), "--root", paths.html, "--inject", inject, ...a], {

@@ -1,5 +1,5 @@
 // Lokasi mesin & workspace, pemuatan .env.local, dan pengaturan (config.json + config.local.json).
-// Efek samping saat diimpor: PATH diperluas dengan alat pengguna dan ELEVENLABS_API_KEY dimuat dari .env.local.
+// Efek samping saat diimpor: PATH diperluas dengan alat pengguna dan key API dimuat dari .env.local.
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,12 +21,13 @@ export const DIRS = {
   styles: path.join(ROOT, "Styles"), // style milik pengguna (rasa video, lepas dari brand): Styles/<slug>/
   work: path.join(ENGINE, "work"), // hasil otomatis mesin (timing, cache, render); aman dihapus
 };
-// Rahasia: ELEVENLABS_API_KEY dari .env.local di folder workspace (dibuat `elevenlabs onboard`). Jangan pernah mencetak isinya.
+// Rahasia: ELEVENLABS_API_KEY dan PIXABAY_API_KEY (opsional, npm run stok) dari .env.local di folder workspace. Jangan pernah mencetak isinya.
 try {
   const f = path.join(ROOT, ".env.local");
-  if (!process.env.ELEVENLABS_API_KEY && existsSync(f)) {
-    process.loadEnvFile(f);
-    if (process.env.ELEVENLABS_API_KEY) process.env.ELEVENLABS_KEY_SOURCE = ".env.local";
+  if (existsSync(f)) {
+    const sudah = Boolean(process.env.ELEVENLABS_API_KEY);
+    process.loadEnvFile(f); // tidak menimpa variabel yang sudah ada di lingkungan
+    if (!sudah && process.env.ELEVENLABS_API_KEY) process.env.ELEVENLABS_KEY_SOURCE = ".env.local";
   }
 } catch {}
 

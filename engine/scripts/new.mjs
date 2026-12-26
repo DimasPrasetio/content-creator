@@ -6,7 +6,7 @@
 //   - bab: tampilan bab dari "> bab: <judul>" di naskah (tanpa = tidak tampil; label = label atas; kartu = label + kartu judul)
 //   - tema:  kit bawaan < style.theme < identitas brand (watermark, mark, CTA, penutup, ui) < warna brand (bila warna = brand)
 //            brand tanpa style (mis. "umum"): kit bawaan < Brands/<slug>/theme.json
-//   - kit:   index.html, kit.css, kit-core.js, kit-camera.js, kit-run.js (+ cap brand theme.ui.stamp) disalin ke Projects/<nama>/html/ (proyek tetap utuh walau kit berubah)
+//   - kit:   index.html, kit.css, kit-core.js, kit-camera.js, kit-stok.js, kit-run.js (+ cap brand theme.ui.stamp) disalin ke Projects/<nama>/html/ (proyek tetap utuh walau kit berubah)
 //   - jumlah scene dari script.md (atau --scenes=N); scenes.js & storyboard.json yang sudah ada tidak ditimpa (style/warna dicatat)
 //   - --refresh-kit: hanya salin ulang file kit + theme.js (mis. setelah tema brand/style diubah)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -49,7 +49,7 @@ if (theme.watermark?.image) {
   else console.warn(`  !     watermark.image ${path.relative(ROOT, src)} tidak ada: watermark memakai teks parts`);
 }
 writeFileSync(path.join(p.html, "theme.js"), `// tema ${style ? `style ${style} · brand ${brand} · warna ${warna}` : brand} (dibuat npm run new dari ${sumber.join(" < ")})\nconst THEME = ${JSON.stringify(theme, null, 2)};\n`);
-for (const f of ["index.html", "kit.css", "kit-core.js", "kit-camera.js", "kit-run.js"]) copyFileSync(path.join(KIT, f), path.join(p.html, f));
+for (const f of ["index.html", "kit.css", "kit-core.js", "kit-camera.js", "kit-stok.js", "kit-run.js"]) copyFileSync(path.join(KIT, f), path.join(p.html, f));
 // kit milik style (Styles/<slug>/kit/*.js|*.css, mis. rig karakter style Cartoon): disalin ke html/, css dimuat di <head>,
 // js dimuat sesudah kit-camera.js dan sebelum scenes.js (urut nama file). Ikut disalin ulang oleh --refresh-kit.
 if (style) {
