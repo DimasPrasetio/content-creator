@@ -14,6 +14,9 @@
 | Skill `motion-graphics-v4` (Anthropic) | jalur B | Tidak didistribusikan di repo ini. Bila terpasang (mis. `~/.claude/skills/motion-graphics-v4`), mesin mendeteksinya otomatis. |
 | Skill `pop-cinematic-motion` (Anthropic) | arahan seni jalur A | Opsional. Pustaka & komposisi Pop di `engine/src/pop` ditulis sendiri dan sudah ikut. |
 | Pixabay API, https://pixabay.com/api/docs/ | stok animasi/gambar/footage (`npm run stok`) | Layanan pihak ketiga dengan key pengguna; tidak ada aset yang didistribusikan di repo ini. Pemakaian mengikuti Pixabay Content License. |
+| Data © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright | peta (`npm run peta`) | Diunduh saat dipakai, tidak didistribusikan di repo ini. Kredit wajib tampil di video & caption (otomatis). Pencarian lewat Nominatim, rute lewat OSRM/FOSSGIS, sesuai batas pemakaian masing-masing. |
+| OpenFreeMap, https://openfreemap.org (skema © OpenMapTiles) | ubin vektor peta | Layanan gratis tanpa key; hanya ubin yang terlihat kamera yang diunduh, di-cache lokal. |
+| MapLibre GL JS (BSD-3-Clause) | menggambar peta | Dipasang lewat npm. |
 | CLI Higgsfield (`higgsfield`), https://github.com/higgsfield-ai/cli (MIT) | aset AI (`npm run gen`) | Diunduh setup dari rilis resmi GitHub (versi & SHA-256 dipatok), dipasang ke `~/.local/share/content-creator/tools/bin`. Pemakaian layanan mengikuti ketentuan & kredit akun Higgsfield Anda. |
 
 ## Dependensi dengan ketentuan sendiri

@@ -167,6 +167,8 @@ memotong kredit, dan paket "unlimited" tidak berlaku untuk pemakaian otomatis.
 2. Tambahkan sendiri ke `.env.local` di root workspace (jangan dikirim di obrolan): `PIXABAY_API_KEY=...`
 3. Cek: `npm run stok -- --status`. Batas gratis 100 permintaan per menit; tidak memakai kredit.
 
+Peta OpenStreetMap (`npm run peta`) tidak perlu key maupun akun. Coba: `npm run peta -- --cari="Monas Jakarta"`.
+
 ## 5d. Instagram Reels (opsional, unggah setelah video disetujui)
 
 Satu akun Instagram per brand, login **tanpa sandi**: buka instagram.com di Chrome (login dengan akun brand), ekspor

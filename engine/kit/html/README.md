@@ -86,6 +86,10 @@ teks selalu dari kit.
 `klipStok(scene, "id", {x, y, w|h, t0, t1, masuk, keluar, ulang})` (x = tengah, y = garis bawah). Seek dan pengulangan
 diurus kit. Klip `kunci: "kali"` butuh latar terang.
 
+**Peta (`npm run peta`)**: `const m = petaFilm(scene, "id", {waktu: [detik tiba per perhentian], lama, sampai, gelap})` = peta
+OpenStreetMap layar penuh; lalu `m.pin("tempat", {t0, t1, teks, warna, ikon})`, `m.rute("rute", {t0, t1, warna, tebal})`,
+`m.wilayah("wilayah", {t0, t1, warna, isi})`. Kredit peta tampil otomatis dan wajib. Skema: skill `references/peta.md`.
+
 ## Dasar
 `D(tag, attrs, t0, dur, {fill, dims, dash})` garis tergambar · `A(el, t0, "fade"|"pop", o)` · `TX(x, y, teks, attrs, t0, kind, o)` ·
 `el(tag, attrs)` · `rr(x,y,w,h,r)` · `start(s, d)` awal scene · `at(s, f)` titik f (0-1) sepanjang scene · `col(nama|hex)` · `tint(warna, alpha)` · `o.dims: [[detik, opasitas]]`.

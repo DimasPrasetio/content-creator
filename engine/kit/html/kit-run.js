@@ -213,6 +213,7 @@ window.seek = function (t) {
       sp.style.color = aktif ? SUB.key : said ? SUB.said : SUB.unsaid;
     });
   }
-  return true;
+  // peta (kit-peta.js) menggambar ubin secara asinkron: perekam menunggu janji ini sebelum mengambil frame
+  return typeof PETA_HIDUP !== "undefined" && PETA_HIDUP.length ? window.__PETA_SIAP__() : true;
 };
 window.seek(0);

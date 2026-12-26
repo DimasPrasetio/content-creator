@@ -8,6 +8,7 @@
 //   --only=podcast                  hanya bagian podcast + klip (v0.9)
 //   --only=layar | montase          hanya rekaman layar/tutorial atau vlog/montase (v0.10; juga cepat|buang|wajah|ai|v916|musik|vo|vlog)
 //   --only=skema                    hanya pemeriksaan skema pengaturan (config, profil brand, style)
+//   --only=peta                     hanya peta OpenStreetMap + kit film (v0.15; server tiruan lokal, tanpa jaringan)
 //   --only=stok                     hanya stok Pixabay + kit film (v0.14; server tiruan lokal, tanpa jaringan & tanpa key)
 //   --only=tiktok                   hanya unggah TikTok (v0.11; halaman TikTok tiruan lokal, tanpa jaringan & tanpa akun)
 import { spawnSync } from "node:child_process";
@@ -16,6 +17,7 @@ import path from "node:path";
 import { cli, DIRS, ENGINE, P, ROOT, kitTheme, mg4Skill, resolveStyle, run, youtubeChapters } from "./lib.mjs";
 import { podcastTest } from "./selftest_podcast.mjs";
 import { layarTest } from "./selftest_layar.mjs";
+import { petaTest } from "./selftest_peta.mjs";
 import { stokTest } from "./selftest_stok.mjs";
 import { tiktokTest } from "./selftest_tiktok.mjs";
 import { youtubeTest } from "./selftest_youtube.mjs";
@@ -59,6 +61,10 @@ if (only === "skema" || !only) {
 }
 if (only === "stok" || !only) {
   await stokTest({ rows, step, npm, keep });
+  if (only) finish();
+}
+if (only === "peta" || !only) {
+  await petaTest({ rows, step, npm, keep });
   if (only) finish();
 }
 if (only === "podcast") {

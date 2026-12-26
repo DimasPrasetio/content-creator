@@ -64,6 +64,8 @@ Docs and prompts are in Indonesian.*
   dengan OAuth client "Desktop app" dari proyek Google Cloud Anda; label konten AI dipasang otomatis.
 - **Stok animasi gratis Pixabay (opsional)**: agent mencari animasi jadi yang cocok dengan tiap kalimat naskah
   (`npm run stok`), melepas latarnya, dan menyusunnya menjadi adegan layar penuh; tidak ada pustaka lokal tetap.
+- **Peta OpenStreetMap**: naskah tentang lokasi, jarak, atau wilayah tampil sebagai peta layar penuh (`npm run peta`): kamera
+  terbang antar tempat, gedung 3D, garis rute, sorotan wilayah. Gratis, tanpa key; kredit peta dipasang otomatis.
 - **Aset AI Higgsfield (opsional)**: gambar & klip B-roll dari model Higgsfield (Seedance, GPT Image, ...) lewat CLI resmi
   yang dipasang setup (`npm run gen`): perkiraan kredit gratis, batas kredit per proyek, cache, manifest. Dipakai sebagai
   klip cutaway di edit footage, aset jalur C, dan latar thumbnail. MCP Higgsfield untuk Claude Code opsional
