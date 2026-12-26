@@ -49,7 +49,11 @@ vlog/montase dengan style Kilas, `[--music=file] [--narasi=ai]`; B-roll `--broll
    TikTok & Instagram tidak resmi (gagal/verifikasi → berhenti, laporkan, sarankan unggah manual); TikTok wajib sampul `thumbnail.jpg`;
    jadwal Instagram = antrean lokal (penjadwal, Mac menyala); YouTube = API resmi, jadwal `publishAt`. Rincian: skill `references/unggah.md`.
 6. Jangan membuka, menampilkan, atau menyalin API key (`.env.local`).
-7. Aset AI Higgsfield (opsional, `npm run gen`): hanya dengan batas kredit yang disepakati pengguna; login hanya oleh pengguna
+7. Stok animasi gratis (`npm run stok`, `PIXABAY_API_KEY`): tokoh/benda/tempat dicari dari konteks naskah, bukan digambar kode;
+   lihat papan dan geraknya sebelum memilih, periksa hasil lepas latar. Tokoh tetap milik brand tidak diganti stok.
+8. Peta OpenStreetMap (`npm run peta`, gratis tanpa key): naskah tentang lokasi/jarak/rute/wilayah → `peta.json` → `petaFilm()` jalur C;
+   periksa alamat hasil pencarian, jangan mengarang koordinat atau menandai alamat pribadi, kredit peta jangan dihapus.
+9. Aset AI Higgsfield (opsional, `npm run gen`): hanya dengan batas kredit yang disepakati pengguna; login hanya oleh pengguna
    (`higgsfield auth login`); tanpa teks, orang nyata, atau testimoni palsu di prompt; klip AI yang tampak nyata diberi label AI saat posting.
 
 Semua perintah `npm run ...` dijalankan dari `Engine/`. Rincian teknis: `Engine/README.md`.

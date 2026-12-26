@@ -45,12 +45,20 @@ ENGINE = Path(__file__).resolve().parent.parent
 PROBE = (ENGINE / "src" / "probe" / "measure.js").read_text().replace("export function", "function")
 W, H = 1080, 1920  # ditimpa kanvas dari --inject ("canvas": {w, h, safe, ui}; v0.8: 9:16, 16:9, 4:5, 1:1)
 CANVAS = {}
+# peta (WebGL): tanpa ini Chromium headless menggambar WebGL lewat perangkat lunak walau mode GPU (±15x lebih lambat)
+PETA_GL = {"darwin": ["--use-angle=metal"], "win32": ["--use-angle=d3d11"]}.get(sys.platform, [])
 SOFT_GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # browser membatalkan unduhan <video> saat berpindah posisi: wajar
 
     # Range (206) agar <video> bisa di-seek: tanpa ini Chromium tidak bisa mencari posisi di mp4 dan klip tertahan di frame 0.
     def send_head(self):
@@ -136,12 +144,13 @@ def open_page(p, a, inj, errors, gpu):
     global W, H, CANVAS  # per proses (worker = proses terpisah): ukuran kanvas dari data sisipan
     CANVAS = inj.get("canvas") or {}
     W, H = int(CANVAS.get("w", 1080)), int(CANVAS.get("h", 1920))
-    b = p.chromium.launch(args=["--no-sandbox", *([] if gpu else SOFT_GL)])
+    b = p.chromium.launch(args=["--no-sandbox", *((PETA_GL if inj.get("peta") else []) if gpu else SOFT_GL)])
     page = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.add_init_script(
         f"window.__TIMING__={json.dumps(inj.get('timing'))};window.__BRAND__={json.dumps(inj.get('brand', {}))};"
+        f"window.__STOK__={json.dumps(inj.get('stok') or {})};window.__PETA__={json.dumps(inj.get('peta') or {})};"
         f"window.__CANVAS__={json.dumps(inj.get('canvas') or {'format': '9:16', 'w': 1080, 'h': 1920})};window.__RENDER__=true;"
     )
     page.goto(a.url, wait_until="load")

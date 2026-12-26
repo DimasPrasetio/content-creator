@@ -141,5 +141,9 @@ try {
   }
 }
 
+// Pixabay (opsional, stok animasi/ilustrasi gratis lewat npm run stok): informasi saja, tanpa memanggil API
+if (process.env.PIXABAY_API_KEY) ok("Pixabay (key ada di .env.local) · stok gratis per konteks: npm run stok");
+else console.log("  -    Pixabay belum diatur (opsional, stok animasi gratis): key gratis dari https://pixabay.com/api/docs/ -> PIXABAY_API_KEY=... di .env.local");
+
 console.log(bad ? `\n${bad} masalah ditemukan.` : "\nSemua siap. Pipeline bisa dipakai.");
 process.exit(bad ? 1 : 0);

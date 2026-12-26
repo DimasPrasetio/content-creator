@@ -139,7 +139,12 @@ Urutan hulu ke hilir: **jenis pekerjaan → format → style → brand → sisan
    umur, energi (tenang ↔ semangat), gaya (ngobrol, pencerita, penyiar, iklan), logat. Lanjut ke tahap 3.
 10. **Batasan, fakta & musik** — klaim/angka yang boleh beserta sumbernya, kata wajib/terlarang, ejaan nama khusus,
     tenggat; musik sintetis (gratis, default) atau musik ElevenLabs (lebih natural, memakai kredit)?
-11. **Aset AI (opsional, Higgsfield)** — hanya bila `npm run check` menunjukkan Higgsfield sudah login dan visualnya
+11. **Sumber gambar adegan** — bila naskah butuh tokoh, benda, atau tempat dan brand tidak punya tokoh tetap, rekomendasikan
+    **stok animasi gratis Pixabay** (dicari dari konteks naskah), bukan gambar buatan kode. Hanya bila
+    `npm run stok -- --status` siap; lihat `references/stok.md`.
+    Naskah tentang lokasi, jarak, rute, atau wilayah → rekomendasikan **peta OpenStreetMap** layar penuh (gratis, tanpa key;
+    `references/peta.md`).
+12. **Aset AI (opsional, Higgsfield)** — hanya bila `npm run check` menunjukkan Higgsfield sudah login dan visualnya
     benar-benar butuh gambar/klip yang tidak bisa dibuat kode (suasana sinematik, B-roll benda/tempat, latar thumbnail).
     Usulkan daftar aset konkret (3-6 item: apa, di scene mana), perkiraan kredit dari `npm run gen -- <nama> --estimate`
     bila naskah sudah ada (atau dari harga model), dan minta **batas kredit** (`budget`). Tanpa persetujuan batas → tanpa aset AI.
@@ -255,6 +260,19 @@ diedit dengan style edit (`kind: edit`) lewat `npm run edit` / `npm run sinema`;
 lewat `npm run clips`. Grill-me singkat tetap satu-satunya sesi tanya (plus memilih klip bila disepakati).
 **Baca `references/edit-footage.md`** sebelum mulai: langkah per mode, isi `edit.json` per kalimat, dan pemeriksaannya.
 
+## Stok animasi gratis (Pixabay)
+
+Tokoh, benda, tempat, dan hewan **tidak digambar sendiri dengan kode** bila stok tersedia: cari animasi jadi yang cocok
+dengan makna tiap kalimat (`npm run stok -- <nama> --cari="..."` → lihat papan → `--intip` → `stok.json` → periksa hasil
+olah), lalu susun layar penuh dengan `latarStok`/`klipStok`. Tokoh tetap milik brand tetap dipakai. **Baca
+`references/stok.md`** untuk cara memilih, melepas latar, menyusun adegan, dan lisensinya.
+
+## Peta OpenStreetMap
+
+Kalimat tentang tempat, jarak, rute, atau wilayah divisualkan dengan peta sungguhan: `npm run peta -- --cari="..."` →
+periksa alamat → `peta.json` → `npm run peta -- <nama>` → `petaFilm()` di `scenes.js` (kamera terbang, penanda, rute,
+sorotan wilayah). Gratis, tanpa key; jalur C. **Baca `references/peta.md`** untuk skema, timing, kredit wajib, dan privasi.
+
 ## Aset AI dengan Higgsfield (opsional, memakai kredit Higgsfield)
 
 Hanya bila Higgsfield sudah login (oleh pengguna sendiri) dan batas kredit disepakati di grill-me. Produksi selalu lewat
@@ -332,5 +350,7 @@ lokasi file (peta folder), ekspor `npm run html`, brand pojok, dan voice over El
 - Tidak membuat visual di luar tiga jalur tanpa keputusan tegas pengguna.
 - Tidak mencatat selera visual sebagai milik brand, dan tidak memilih style per video: ganti style hanya lewat
   `npm run brand -- style <brand> <style>` (berlaku untuk video berikutnya).
+- Tidak memilih klip stok tanpa melihat papan dan geraknya, dan tidak memaksakan klip yang maknanya meleset dari kalimat.
+- Tidak mengarang koordinat, tidak menandai alamat pribadi di peta, dan tidak menghapus kredit OpenStreetMap.
 - Tidak memakai kredit Higgsfield tanpa batas kredit yang disepakati di grill-me, dan tidak meminta kode/token login.
 - Tidak membuat aset AI berisi orang nyata, testimoni palsu, atau teks/angka (teks layar selalu dari mesin).

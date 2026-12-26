@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.15.0
+Peta OpenStreetMap sebagai adegan layar penuh.
+- **`npm run peta`** (gratis, tanpa key): cari lokasi (`--cari`), lalu `peta.json` → tempat, wilayah, rute (mobil, sepeda, jalan,
+  udara, lurus), dan ubin peta yang dilewati kamera. Laju dibatasi, hasil di-cache; render tidak memakai internet.
+- **Kit jalur C**: `petaFilm()` dengan kamera terbang, gedung 3D, `pin()`, `rute()`, `wilayah()`; gaya `brand`, `terang`, `gelap`.
+- **Kredit wajib** tampil di video selama peta terlihat dan ditambahkan ke caption oleh `npm run posting`.
+- Halaman berpeta dirender dengan GPU (macOS Metal, Windows D3D11).
+- `npm run posting` tidak lagi gagal saat `cover.at` = `"auto"` dan belum ada sampul khusus.
+- Panduan agent: `references/peta.md`; grill-me menawarkan peta untuk naskah tentang lokasi. Selftest `--only=peta`.
+
+## 0.14.0
+Stok animasi jadi menggantikan tokoh & benda yang digambar kode.
+- **`npm run stok`** (Pixabay, gratis, `PIXABAY_API_KEY`): cari dari konteks naskah (`--cari`, `--kreator`), lihat gerak
+  (`--intip`), proses pilihan di `stok.json` ke `assets/stok/`. Tidak ada pustaka lokal tetap; pencarian di-cache 24 jam.
+- **Lepas latar**: `kunci: "auto"` (tepi halus, matte bawaan klip dikenali sendiri), `"kali"` (tanpa memotong, untuk klip
+  berlatar putih di adegan terang), `lubang`, `bayangan`.
+- **Kit jalur C**: `filmPenuh()`, `latarStok()`, `klipStok()` untuk adegan layar penuh yang sinkron dengan kata.
+- Stok bertanda AI ikut label konten AI saat unggah; status key tampil di `npm run check` dan `npm run akun`.
+- Panduan agent: `references/stok.md`; grill-me menanyakan sumber gambar adegan.
+- Perbaikan: `npm test` tidak lagi gagal di Node 22.24 (pola berkas tes); log render bebas jejak `BrokenPipeError`.
+
 ## 0.13.2
 Uji unit Python; perilaku video tidak berubah.
 - **`npm test` kini juga menjalankan uji unit Python** (`engine/test/py/`, `unittest` bawaan, tanpa dependensi

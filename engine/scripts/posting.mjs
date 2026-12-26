@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cli, ENGINE, P, ROOT, canvasOf, chaptersOf, encodeFor, readJson, resolveName, run, ts as hms, x264Args, youtubeChapters } from "./lib.mjs";
+import { sisipKredit } from "./core/osm.mjs";
 
 const { pos, opt, flag } = cli();
 const name = resolveName(pos[0]);
@@ -79,7 +80,8 @@ if (existsSync(thumbSpec) && !opt("cover")) {
   }
 } else {
   const s1 = timing.scenes[0];
-  const coverAt = parseFloat(opt("cover") ?? board.cover?.at ?? ((s1.startFrame + s1.durationFrames) / fps - 0.5));
+  const diminta = parseFloat(opt("cover") ?? board.cover?.at); // "auto" (templat npm run new) = akhir scene 1
+  const coverAt = Number.isFinite(diminta) ? diminta : (s1.startFrame + s1.durationFrames) / fps - 0.5;
   const cover = paths.thumbnail;
   run("ffmpeg", ["-v", "error", "-y", "-ss", coverAt.toFixed(2), "-i", paths.result, "-frames:v", "1", ...(YT ? ["-vf", "scale=1280:720"] : []), "-q:v", "2", cover]);
   if (CV.format === "9:16") run("ffmpeg", ["-v", "error", "-y", "-i", cover, "-vf", "crop=1080:1350:0:285", "-q:v", "2", path.join(out, "cover-grid.jpg")]);
@@ -110,6 +112,9 @@ if (!existsSync(capPath)) {
       ok(`deskripsi YouTube: ${yc.chapters.length} bab bertimestamp`);
     }
   }
+  const berkredit = sisipKredit(cap, readJson(path.join(paths.assets, "peta", "manifest.json"), null));
+  if (berkredit !== cap) ok("caption: kredit peta OpenStreetMap ditambahkan");
+  cap = berkredit;
   const first = cap.split("\n")[0].trim();
   const tags = cap.match(/#[\p{L}\p{N}_]+/gu) ?? [];
   if (/TODO/.test(cap)) bad("caption masih berisi TODO");

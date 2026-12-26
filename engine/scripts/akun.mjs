@@ -58,6 +58,15 @@ const add = (o) => items.push(o);
   }
 }
 
+// 2b) Pixabay (opsional, stok animasi & ilustrasi gratis)
+{
+  const it = { id: "pixabay", nama: "Pixabay (stok animasi gratis, opsional)", wajib: false };
+  const { cari, KEY_ADA } = await import("./core/pixabay.mjs");
+  if (!KEY_ADA()) add({ ...it, status: "opsional", info: "PIXABAY_API_KEY belum ada", langkah: ["daftar gratis lalu salin key di https://pixabay.com/api/docs/", `tulis sendiri di ${path.join(ROOT, ".env.local")}: PIXABAY_API_KEY=<key>`] });
+  else try { await cari({ q: "office", jumlah: 3 }); add({ ...it, status: "siap", info: "key berfungsi, gratis (100 permintaan/menit)" }); }
+  catch (e) { add({ ...it, status: "opsional", info: e.message, langkah: ["periksa key di https://pixabay.com/api/docs/"] }); }
+}
+
 // 3) Google Drive (opsional, simpan hasil yang disetujui)
 {
   const it = { id: "drive", nama: "Google Drive (simpan hasil, opsional)", wajib: false };

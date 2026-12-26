@@ -40,7 +40,7 @@ Semua perintah dari `<workspace>/Engine/`.
      `window.__TIMING__.scenes[i].start/end` dan `words[k].s/e`** (detik, dari voice over) agar animasi tepat saat kata
      diucapkan; tidak memuat apa pun dari internet — pustaka lewat `/vendor/<paket npm>/...` (mis.
      `/vendor/three/build/three.module.js`), aset di `html/` atau `Projects/<nama>/assets/` (dilayani di `/assets/...`,
-     mis. hasil Higgsfield `/assets/gen/<id>.mp4`; video di halaman wajib di-seek dari `window.seek`, tanpa autoplay); **semua teks & brand
+     mis. hasil Higgsfield `/assets/gen/<id>.mp4` atau stok `/assets/stok/<id>.webm` (`stok.md`), peta lewat `petaFilm()` (`peta.md`); video di halaman wajib di-seek dari `window.seek`, tanpa autoplay); **semua teks & brand
      di zona aman TikTok x 60-940 · y 220-1440** untuk 9:16 (format lain: zona aman format itu, `FORMATS` di `scripts/lib.mjs`; kit standar sudah menatanya). Brand pojok ditempel otomatis; bila halaman menggambar brand sendiri, set `"brandOverlay": false`.
      Ekspor memakai `npm run html` (bukan HyperFrames; jangan memasang paket lain tanpa izin pengguna). Storyboard:
      `{"composition":"html","skill":"<skill>","brand":{...},"scenes":[{"music":"full","sfx":[...]}, ...]}`.

@@ -57,3 +57,22 @@ html, body { margin: 0; padding: 0; background: var(--bg); }
 .layout-penuh #subbox { top: 1320px; width: 960px; }
 .layout-penuh .chunk { width: 880px; font-size: 54px; }
 .layout-penuh #shots { left: 0; top: 190px; transform: none; }
+/* kit stok (kit-stok.js): lapisan film layar penuh di belakang zona; .film = tanpa grid, progress bar, label, kotak subtitle */
+#stok, .stok-scene, .stok-latar { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stok-klip { position: absolute; transform-origin: 50% 100%; }
+#stage.film #grid, #stage.film > #glow, #stage.film #track, #stage.film #label { visibility: hidden; }
+#stage.film #subbox { background: none; border-color: transparent; }
+#stage.film .chunk { font-weight: 800; paint-order: stroke fill; -webkit-text-stroke: 10px var(--bg); text-shadow: 0 6px 18px rgba(0,0,0,.35); }
+/* brand pojok di atas film; garis tepi gelap agar terbaca di latar terang maupun gelap */
+#stage.film #wm { z-index: 5; opacity: 1 !important; paint-order: stroke fill; -webkit-text-stroke: 8px var(--bg); }
+/* kit peta (kit-peta.js): OpenStreetMap layar penuh; peta digambar setengah ukuran dengan kerapatan 2x */
+.peta, .peta-atas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.peta-kanvas { position: absolute; left: 0; top: 0; transform: scale(2); transform-origin: 0 0; }
+.peta-kanvas canvas { position: absolute; left: 0; top: 0; }
+.peta-kredit { position: absolute; font: 600 21px var(--font-body), sans-serif; opacity: .85; white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke-width: 5px; }
+.peta-pin, .peta-kepala { position: absolute; left: 0; top: 0; }
+.peta-pin svg { position: absolute; left: -40px; top: -100px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.35)); }
+.peta-pin i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; box-sizing: border-box; border: 6px solid; border-radius: 50%; }
+.peta-pin b { position: absolute; left: -26px; top: -88px; width: 52px; font: 700 32px/52px var(--font-body), sans-serif; text-align: center; color: #111; }
+.peta-pin span { position: absolute; left: 0; bottom: 112px; transform: translateX(-50%); width: max-content; max-width: 620px; text-align: center; font: 800 46px/1.1 var(--font-head), sans-serif; paint-order: stroke fill; -webkit-text-stroke-width: 12px; }
+.peta-kepala { width: 40px; height: 40px; margin: -20px 0 0 -20px; box-sizing: border-box; border: 6px solid #fff; border-radius: 50%; box-shadow: 0 6px 14px rgba(0,0,0,.4); }
